@@ -47,5 +47,11 @@
     setGameRoot: function (options) {
       return callNative("setGameRoot", options || {});
     },
+    skimLog: function (options) {
+      return callNative("skimLog", options || {});
+    },
+    readZipBlob: function (options) {
+      return callNative("readZipBlob", options || {});
+    },
   };
 })();

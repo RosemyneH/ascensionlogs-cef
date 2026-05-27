@@ -5,11 +5,16 @@
 #include "logs/game_path_discovery.h"
 #include "logs/log_grouper.h"
 #include "logs/log_prepare.h"
+#include "logs/log_skim.h"
 #include "upload/upload_client.h"
 #include "util/json_util.h"
 
+#include <array>
+#include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <sstream>
+#include <vector>
 
 namespace ascensionlogs {
 
@@ -74,6 +79,46 @@ std::vector<std::filesystem::path> ExtractPathsArray(const std::string& json) {
     }
   }
   return paths;
+}
+
+std::string Base64Encode(const std::vector<std::uint8_t>& data) {
+  static constexpr char kTable[] =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string out;
+  out.reserve(((data.size() + 2) / 3) * 4);
+  for (size_t i = 0; i < data.size(); i += 3) {
+    const unsigned a = data[i];
+    const unsigned b = i + 1 < data.size() ? data[i + 1] : 0;
+    const unsigned c = i + 2 < data.size() ? data[i + 2] : 0;
+    const unsigned triple = (a << 16) | (b << 8) | c;
+    out.push_back(kTable[(triple >> 18) & 0x3F]);
+    out.push_back(kTable[(triple >> 12) & 0x3F]);
+    out.push_back(i + 1 < data.size() ? kTable[(triple >> 6) & 0x3F] : '=');
+    out.push_back(i + 2 < data.size() ? kTable[triple & 0x3F] : '=');
+  }
+  return out;
+}
+
+std::string FormatSkimJson(const LogSkimResult& skim) {
+  std::ostringstream out;
+  out << "{\"ok\":true"
+      << ",\"day\":" << json::Escape(skim.day) << ",\"zone\":" << json::Escape(skim.zone)
+      << ",\"bosses\":[";
+  for (size_t i = 0; i < skim.bosses.size(); ++i) {
+    if (i > 0) {
+      out << ',';
+    }
+    out << json::Escape(skim.bosses[i]);
+  }
+  out << "],\"players\":[";
+  for (size_t i = 0; i < skim.players.size(); ++i) {
+    if (i > 0) {
+      out << ',';
+    }
+    out << json::Escape(skim.players[i]);
+  }
+  out << "]}";
+  return out.str();
 }
 
 }  // namespace
@@ -221,8 +266,54 @@ std::string NativeBridgeHandler::HandleRequest(const std::string& request) {
     }
     std::ostringstream out;
     out << "{\"ok\":true,\"zipPath\":" << json::Escape(result.zip_path.string())
+        << ",\"zipName\":" << json::Escape(result.zip_path.filename().string())
         << ",\"bytes\":" << result.bytes << ",\"bundleMode\":"
         << json::Escape(result.bundle_mode) << "}";
+    return out.str();
+  }
+
+  if (method == "skimLog") {
+    const std::string path = ExtractStringField(payload, "path");
+    if (path.empty()) {
+      return "{\"ok\":false,\"error\":\"path required\"}";
+    }
+    const auto skim = SkimCombatLog(path);
+    if (!skim.ok) {
+      return "{\"ok\":false,\"error\":" + json::Escape(skim.error) + "}";
+    }
+    return FormatSkimJson(skim);
+  }
+
+  if (method == "readZipBlob") {
+    const std::string path = ExtractStringField(payload, "zipPath");
+    if (path.empty()) {
+      return "{\"ok\":false,\"error\":\"zipPath required\"}";
+    }
+    constexpr std::uintmax_t kMaxZipBytes = 24 * 1024 * 1024;
+    std::error_code ec;
+    const auto zip_path = std::filesystem::path(path);
+    if (!std::filesystem::is_regular_file(zip_path, ec)) {
+      return "{\"ok\":false,\"error\":\"Zip file not found\"}";
+    }
+    const auto size = std::filesystem::file_size(zip_path, ec);
+    if (size > kMaxZipBytes) {
+      return "{\"ok\":false,\"error\":\"Zip too large for auto-attach; drag the file manually\","
+             "\"tooLarge\":true,\"bytes\":" +
+             std::to_string(size) + "}";
+    }
+    std::ifstream in(zip_path, std::ios::binary);
+    if (!in) {
+      return "{\"ok\":false,\"error\":\"Could not read zip\"}";
+    }
+    std::vector<std::uint8_t> bytes(size);
+    in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size));
+    if (!in) {
+      return "{\"ok\":false,\"error\":\"Could not read zip\"}";
+    }
+    std::ostringstream out;
+    out << "{\"ok\":true,\"filename\":" << json::Escape(zip_path.filename().string())
+        << ",\"bytes\":" << size << ",\"base64\":" << json::Escape(Base64Encode(bytes))
+        << "}";
     return out.str();
   }
 

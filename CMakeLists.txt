@@ -47,6 +47,8 @@ set(ASCENSIONLOGS_SRCS
   src/logs/log_grouper.h
   src/logs/log_prepare.cc
   src/logs/log_prepare.h
+  src/logs/log_skim.cc
+  src/logs/log_skim.h
   src/logs/zip_writer.cc
   src/logs/zip_writer.h
   src/upload/cookie_sync.cc

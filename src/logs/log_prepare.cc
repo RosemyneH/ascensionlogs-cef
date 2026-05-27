@@ -61,7 +61,11 @@ PrepareResult LogPrepareService::Prepare(const PrepareRequest& request) {
   const auto staging = paths::PrepareCacheDir() / MakePrepareId();
   std::error_code ec;
   fs::create_directories(staging, ec);
-  const auto zip_path = staging / "upload.zip";
+  std::string zip_name = "combat-logs-" + MakePrepareId() + ".zip";
+  if (sources.size() == 1) {
+    zip_name = sources.front().stem().string() + ".zip";
+  }
+  const auto zip_path = staging / zip_name;
 
   std::vector<ZipEntry> entries;
   entries.reserve(sources.size());
