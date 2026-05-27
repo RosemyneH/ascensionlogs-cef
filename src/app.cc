@@ -32,7 +32,6 @@ void ConfigureMemoryFootprint(CefRefPtr<CefCommandLine> command_line) {
   command_line->AppendSwitch("disable-sync");
   command_line->AppendSwitch("disable-webrtc");
   command_line->AppendSwitch("disable-gpu-shader-disk-cache");
-  command_line->AppendSwitch("enable-low-end-device-mode");
   command_line->AppendSwitch("process-per-site");
   command_line->AppendSwitchWithValue("renderer-process-limit", "1");
   command_line->AppendSwitchWithValue("num-raster-threads", "2");
