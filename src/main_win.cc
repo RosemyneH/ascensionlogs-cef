@@ -11,7 +11,8 @@
 int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int) {
   CefMainArgs main_args(instance);
 
-  int exit_code = CefExecuteProcess(main_args, nullptr, nullptr);
+  CefRefPtr<AscensionLogsApp> app(new AscensionLogsApp);
+  int exit_code = CefExecuteProcess(main_args, app.get(), nullptr);
   if (exit_code >= 0) {
     return exit_code;
   }
@@ -35,7 +36,6 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int) {
   settings.no_sandbox = true;
 #endif
 
-  CefRefPtr<AscensionLogsApp> app(new AscensionLogsApp);
   if (!CefInitialize(main_args, settings, app.get(), sandbox_info_ptr)) {
     return CefGetExitCode();
   }

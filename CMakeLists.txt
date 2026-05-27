@@ -50,6 +50,9 @@ set(ASCENSIONLOGS_SRCS
   src/util/paths.cc
   src/util/paths.h
   third_party/miniz/miniz.c
+  third_party/miniz/miniz_zip.c
+  third_party/miniz/miniz_tinfl.c
+  third_party/miniz/miniz_tdef.c
 )
 
 if(OS_LINUX)
@@ -73,8 +76,12 @@ target_compile_definitions(${CEF_TARGET} PRIVATE
   APP_VERSION="${APP_VERSION}"
   ASCENSIONLOGS_RESOURCE_DIR="${CMAKE_SOURCE_DIR}/resources"
 )
-set_source_files_properties(third_party/miniz/miniz.c PROPERTIES
-  COMPILE_FLAGS "-Wno-unused-function"
+set_source_files_properties(
+  third_party/miniz/miniz.c
+  third_party/miniz/miniz_zip.c
+  third_party/miniz/miniz_tinfl.c
+  third_party/miniz/miniz_tdef.c
+  PROPERTIES COMPILE_FLAGS "-Wno-unused-function"
 )
 target_link_libraries(${CEF_TARGET} PRIVATE
   libcef_lib

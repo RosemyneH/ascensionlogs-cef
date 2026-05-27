@@ -60,6 +60,41 @@ void AscensionLogsApp::OnBeforeCommandLineProcessing(
                                       "AscensionLogsCEF/" APP_VERSION);
 }
 
+void AscensionLogsApp::OnWebKitInitialized() {
+  CefMessageRouterConfig config;
+  config.js_query_function = "ascensionLogsQuery";
+  config.js_cancel_function = "ascensionLogsQueryCancel";
+  render_router_ = CefMessageRouterRendererSide::Create(config);
+}
+
+void AscensionLogsApp::OnContextCreated(CefRefPtr<CefBrowser> browser,
+                                        CefRefPtr<CefFrame> frame,
+                                        CefRefPtr<CefV8Context> context) {
+  if (render_router_) {
+    render_router_->OnContextCreated(browser, frame, context);
+  }
+}
+
+void AscensionLogsApp::OnContextReleased(CefRefPtr<CefBrowser> browser,
+                                         CefRefPtr<CefFrame> frame,
+                                         CefRefPtr<CefV8Context> context) {
+  if (render_router_) {
+    render_router_->OnContextReleased(browser, frame, context);
+  }
+}
+
+bool AscensionLogsApp::OnProcessMessageReceived(
+    CefRefPtr<CefBrowser> browser,
+    CefRefPtr<CefFrame> frame,
+    CefProcessId source_process,
+    CefRefPtr<CefProcessMessage> message) {
+  if (render_router_) {
+    return render_router_->OnProcessMessageReceived(browser, frame, source_process,
+                                                   message);
+  }
+  return false;
+}
+
 void AscensionLogsApp::OnContextInitialized() {
   CEF_REQUIRE_UI_THREAD();
 

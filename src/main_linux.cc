@@ -30,7 +30,8 @@ NO_STACK_PROTECTOR
 int main(int argc, char* argv[]) {
   CefMainArgs main_args(argc, argv);
 
-  int exit_code = CefExecuteProcess(main_args, nullptr, nullptr);
+  CefRefPtr<AscensionLogsApp> app(new AscensionLogsApp);
+  int exit_code = CefExecuteProcess(main_args, app.get(), nullptr);
   if (exit_code >= 0) {
     return exit_code;
   }
@@ -52,7 +53,6 @@ int main(int argc, char* argv[]) {
   settings.no_sandbox = true;
 #endif
 
-  CefRefPtr<AscensionLogsApp> app(new AscensionLogsApp);
   if (!CefInitialize(main_args, settings, app.get(), nullptr)) {
     return CefGetExitCode();
   }
