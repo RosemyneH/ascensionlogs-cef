@@ -53,14 +53,23 @@ jobs:
             libxi-dev libxtst-dev libdrm-dev libgbm-dev libpango1.0-dev \
             libcairo2-dev libasound2-dev
 
+      - name: Cache vcpkg (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: vcpkg
+          key: vcpkg-${{ hashFiles('vcpkg.json') }}
+
       - name: Setup vcpkg (Windows)
         if: runner.os == 'Windows'
-        uses: lukka/run-vcpkg@v11
-        with:
-          vcpkgDirectory: ${{ github.workspace }}/vcpkg
-          vcpkgGitCommitId: 56a88f16eb18ad9a50385c3b8b298bd373614834
-          runVcpkgInstall: true
-          vcpkgJsonGlob: "${{ github.workspace }}/vcpkg.json"
+        shell: pwsh
+        run: |
+          if (-not (Test-Path vcpkg/vcpkg.exe)) {
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git vcpkg
+            .\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+          }
+          $env:VCPKG_ROOT = "${{ github.workspace }}/vcpkg"
+          .\vcpkg\vcpkg install --triplet x64-windows
 
       - name: Configure and build (Linux)
         if: runner.os == 'Linux'
@@ -71,6 +80,8 @@ jobs:
       - name: Configure and build (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          VCPKG_ROOT: ${{ github.workspace }}/vcpkg
         run: |
           cmake -S . -B build `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
