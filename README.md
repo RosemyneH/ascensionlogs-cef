@@ -26,11 +26,10 @@ macOS is not supported for this app. You can still use ascensionlogs.gg in any n
 
 1. Open **[Releases](releases)** on this repo’s GitHub page.
 2. Pick the file for your system:
-   - **Linux:** `AscensionLogs-linux64.tar.gz`
-   - **Windows:** `AscensionLogs-win64.zip`
-3. Extract the folder and run:
-   - **Linux:** `./AscensionLogs`
-   - **Windows:** `AscensionLogs.exe`
+   - **Linux (recommended):** `AscensionLogs-x86_64.AppImage` — works on most distros; `chmod +x` then run it
+   - **Linux (portable archive):** `AscensionLogs-linux64.tar.gz` — extract and run `./AscensionLogs`
+   - **Windows:** `AscensionLogs-win64.zip` — extract and run `AscensionLogs.exe`
+3. **AppImage:** make executable (`chmod +x AscensionLogs-x86_64.AppImage`) and launch. Optional: [AppImageLauncher](https://github.com/TheAssassin/AppImageLauncher) integrates with your app menu.
 
 ### Build from source
 

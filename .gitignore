@@ -1,4 +1,5 @@
 /build/
+*.AppImage
 /out/
 /third_party/cef/
 /third_party/miniz/.git/
