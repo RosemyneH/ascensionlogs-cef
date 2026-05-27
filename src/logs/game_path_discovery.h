@@ -39,6 +39,17 @@ class GamePathDiscovery {
                     const std::filesystem::path& path);
   static bool HasAscensionExecutable(const std::filesystem::path& game_root);
   static bool HasWowExecutable(const std::filesystem::path& game_root);
+  static bool ShouldPruneSearchDir(const std::string& name);
+  void FindAscensionExeRoots(std::vector<std::filesystem::path>& candidates);
+  void WalkForAscensionExe(const std::filesystem::path& root,
+                           int max_depth,
+                           std::vector<std::filesystem::path>& candidates);
+#if !defined(_WIN32)
+  void FindAscensionExeWithSystemFind(std::vector<std::filesystem::path>& candidates);
+#endif
+#if defined(_WIN32)
+  void CollectWindowsSteamCandidates(std::vector<std::filesystem::path>& candidates);
+#endif
   bool IsLegacyCombatLogName(const std::filesystem::path& name) const;
   void ScanCombatLogsDir(const std::filesystem::path& combat_logs_dir,
                          InstallInfo& info);

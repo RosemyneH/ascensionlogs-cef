@@ -3,8 +3,11 @@
 #include "util/paths.h"
 
 #include <algorithm>
+#include <array>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <string>
 
 namespace ascensionlogs {
 
@@ -153,8 +156,23 @@ bool GamePathDiscovery::TryGameRoot(const fs::path& game_root, InstallInfo& info
   return true;
 }
 
+namespace {
+
+int PathPreferenceScore(const fs::path& game_root) {
+  const auto path = game_root.string();
+  if (path.find("ascension-live") != std::string::npos) {
+    return 5000;
+  }
+  if (path.find("Ascension Launcher") != std::string::npos) {
+    return 2000;
+  }
+  return 0;
+}
+
+}  // namespace
+
 int GamePathDiscovery::InstallScore(const InstallInfo& info) {
-  int score = 0;
+  int score = PathPreferenceScore(info.game_root);
   if (info.validated) {
     score += 20000;
   } else if (!info.game_root.empty()) {
@@ -172,6 +190,147 @@ int GamePathDiscovery::InstallScore(const InstallInfo& info) {
 bool GamePathDiscovery::IsBetterInstall(const InstallInfo& candidate,
                                         const InstallInfo& current) {
   return InstallScore(candidate) > InstallScore(current);
+}
+
+bool GamePathDiscovery::ShouldPruneSearchDir(const std::string& name) {
+  static constexpr std::array<const char*, 8> kPrune = {
+      "node_modules", ".git", "Cache", ".cache", "shadercache",
+      "common",       "dist", "build"};
+  for (const char* skip : kPrune) {
+    if (name == skip) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void GamePathDiscovery::WalkForAscensionExe(const fs::path& root,
+                                            int max_depth,
+                                            std::vector<fs::path>& candidates) {
+  std::error_code ec;
+  if (!fs::exists(root, ec)) {
+    return;
+  }
+
+  struct Item {
+    fs::path path;
+    int depth;
+  };
+  std::vector<Item> stack{{root, 0}};
+  while (!stack.empty()) {
+    auto current = stack.back();
+    stack.pop_back();
+    if (current.depth > max_depth) {
+      continue;
+    }
+
+    for (const auto& entry : fs::directory_iterator(
+             current.path, fs::directory_options::skip_permission_denied, ec)) {
+      if (ec) {
+        ec.clear();
+        continue;
+      }
+      if (entry.is_symlink(ec)) {
+        continue;
+      }
+      if (entry.is_regular_file(ec) && entry.path().filename() == "Ascension.exe") {
+        AddCandidate(candidates, entry.path().parent_path());
+        continue;
+      }
+      if (!entry.is_directory(ec)) {
+        continue;
+      }
+      const auto name = entry.path().filename().string();
+      if (ShouldPruneSearchDir(name)) {
+        continue;
+      }
+      stack.push_back({entry.path(), current.depth + 1});
+    }
+  }
+}
+
+#if !defined(_WIN32)
+void GamePathDiscovery::FindAscensionExeWithSystemFind(
+    std::vector<fs::path>& candidates) {
+  const std::string home = paths::HomeDir();
+  const std::string cmd =
+      "find '" + home + "/.local/share/Steam' '" + home + "/Games' -name "
+      "'Ascension.exe' 2>/dev/null";
+  FILE* pipe = popen(cmd.c_str(), "r");
+  if (!pipe) {
+    return;
+  }
+  std::array<char, 4096> buf{};
+  while (fgets(buf.data(), static_cast<int>(buf.size()), pipe)) {
+    std::string line(buf.data());
+    while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) {
+      line.pop_back();
+    }
+    if (line.empty()) {
+      continue;
+    }
+    fs::path exe(line);
+    if (exe.filename() == "Ascension.exe") {
+      AddCandidate(candidates, exe.parent_path());
+    }
+  }
+  pclose(pipe);
+}
+#endif
+
+#if defined(_WIN32)
+void GamePathDiscovery::CollectWindowsSteamCandidates(
+    std::vector<fs::path>& candidates) {
+  const fs::path rel_ascension_live =
+      fs::path("drive_c") / "Program Files" / "Ascension Launcher" / "resources" /
+      "ascension-live";
+  const fs::path rel_launcher =
+      fs::path("drive_c") / "Program Files" / "Ascension Launcher";
+
+  std::vector<fs::path> steam_roots;
+  if (const char* pf86 = std::getenv("ProgramFiles(x86)")) {
+    steam_roots.emplace_back(fs::path(pf86) / "Steam" / "steamapps");
+  }
+  if (const char* pf = std::getenv("ProgramFiles")) {
+    steam_roots.emplace_back(fs::path(pf) / "Steam" / "steamapps");
+  }
+
+  for (const auto& steamapps : steam_roots) {
+    const fs::path compat = steamapps / "compatdata";
+    std::error_code ec;
+    if (!fs::is_directory(compat, ec)) {
+      continue;
+    }
+    for (const auto& entry : fs::directory_iterator(compat, ec)) {
+      if (ec || !entry.is_directory()) {
+        continue;
+      }
+      AddCandidate(candidates, entry.path() / rel_ascension_live);
+      AddCandidate(candidates, entry.path() / rel_launcher);
+    }
+    WalkForAscensionExe(steamapps, 6, candidates);
+  }
+}
+#endif
+
+void GamePathDiscovery::FindAscensionExeRoots(std::vector<fs::path>& candidates) {
+#if !defined(_WIN32)
+  FindAscensionExeWithSystemFind(candidates);
+  const std::string home = paths::HomeDir();
+  WalkForAscensionExe(fs::path(home) / ".local" / "share" / "Steam", 14, candidates);
+  WalkForAscensionExe(fs::path(home) / "Games", 10, candidates);
+#else
+  CollectWindowsSteamCandidates(candidates);
+  if (const char* local = std::getenv("LOCALAPPDATA")) {
+    WalkForAscensionExe(fs::path(local), 10, candidates);
+  }
+  if (const char* pf = std::getenv("ProgramFiles")) {
+    WalkForAscensionExe(fs::path(pf), 8, candidates);
+  }
+  if (const char* pf86 = std::getenv("ProgramFiles(x86)")) {
+    WalkForAscensionExe(fs::path(pf86), 8, candidates);
+  }
+#endif
 }
 
 #if !defined(_WIN32)
@@ -251,10 +410,11 @@ InstallInfo GamePathDiscovery::Discover() {
   InstallInfo best;
   std::vector<fs::path> game_candidates;
 
+  FindAscensionExeRoots(game_candidates);
+
 #if !defined(_WIN32)
   CollectSteamProtonCandidates(game_candidates);
 #endif
-
   if (!override_game_root_.empty() &&
       (HasAscensionExecutable(override_game_root_) ||
        !HasWowExecutable(override_game_root_))) {
@@ -344,16 +504,22 @@ InstallInfo GamePathDiscovery::Discover() {
   }
 #endif
 
-  if (!best.validated && !best.found) {
+  if (best.validated) {
+    best.needs_setup = false;
+    if (!best.found && best.message.empty()) {
+      best.message =
+          "Ascension.exe found. Combat logs appear in Logs/CombatLogs after you play.";
+    }
+  } else if (!best.found) {
     best.needs_setup = true;
     best.message =
-        "Could not find Ascension.exe with Logs/CombatLogs. Set your game folder "
-        "(e.g. Steam ascension-live or ~/Games/client).";
-  } else if (!best.validated) {
+        "Could not find Ascension.exe on this system. Paste the folder that contains "
+        "Ascension.exe (from: find ~/.local/share/Steam ~/Games -name Ascension.exe).";
+  } else {
     best.needs_setup = true;
     best.message =
         "Combat logs found here but Ascension.exe is not in this folder. "
-        "Point to your Steam ascension-live directory instead.";
+        "Use the ascension-live directory from your Steam install.";
   }
 
   return best;
