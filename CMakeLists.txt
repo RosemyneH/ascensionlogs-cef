@@ -73,7 +73,11 @@ else()
   message(FATAL_ERROR "Only Linux and Windows are supported")
 endif()
 
-add_executable(${CEF_TARGET} ${ASCENSIONLOGS_SRCS})
+if(OS_WINDOWS)
+  add_executable(${CEF_TARGET} WIN32 ${ASCENSIONLOGS_SRCS})
+else()
+  add_executable(${CEF_TARGET} ${ASCENSIONLOGS_SRCS})
+endif()
 SET_EXECUTABLE_TARGET_PROPERTIES(${CEF_TARGET})
 add_dependencies(${CEF_TARGET} libcef_dll_wrapper)
 
