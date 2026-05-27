@@ -6,6 +6,7 @@
 
 #include "include/cef_browser.h"
 #include "include/cef_command_line.h"
+#include "include/cef_parser.h"
 #include "include/views/cef_browser_view.h"
 #include "include/views/cef_window.h"
 #include "include/wrapper/cef_helpers.h"
@@ -19,6 +20,9 @@ const char kSslCertDir[] = "/etc/ssl/certs";
 #endif
 
 void ConfigureNetworkAndCerts(CefRefPtr<CefCommandLine> command_line) {
+  command_line->AppendSwitch("use-alloy-style");
+  command_line->AppendSwitchWithValue("disk-cache-size", "268435456");
+
 #if defined(__linux__)
   if (std::filesystem::is_directory(kSslCertDir)) {
     command_line->AppendSwitchWithValue("ssl-cert-dir", kSslCertDir);
@@ -31,11 +35,41 @@ void ConfigureNetworkAndCerts(CefRefPtr<CefCommandLine> command_line) {
       "Chrome/131.0.0.0 Safari/537.36 AscensionLogsCEF/" APP_VERSION);
 }
 
-}  // namespace
+std::string SplashDataUri() {
+  const std::string html =
+      "<!DOCTYPE html><html><head><meta charset=utf-8>"
+      "<meta name=color-scheme content=\"dark\">"
+      "<style>html,body{height:100%;margin:0;background:#11111b;color:#cdd6f4;"
+      "font-family:system-ui,sans-serif;display:flex;align-items:center;"
+      "justify-content:center}</style></head>"
+      "<body>Loading Ascension Logs&hellip;</body></html>";
+  return "data:text/html;base64," +
+         CefURIEncode(CefBase64Encode(html.data(), html.size()), false)
+             .ToString();
+}
 
-namespace {
+class MainBrowserViewDelegate : public CefBrowserViewDelegate {
+ public:
+  bool OnPopupBrowserViewCreated(CefRefPtr<CefBrowserView> browser_view,
+                                 CefRefPtr<CefBrowserView> popup_browser_view,
+                                 bool is_devtools) override {
+    if (is_devtools) {
+      return false;
+    }
+    CefRefPtr<CefBrowser> opener = browser_view->GetBrowser();
+    CefRefPtr<CefBrowser> popup = popup_browser_view->GetBrowser();
+    if (opener && popup) {
+      popup->GetHost()->CloseBrowser(true);
+    }
+    return true;
+  }
 
-const char kHomeUrl[] = "https://ascensionlogs.gg/";
+  cef_runtime_style_t GetBrowserRuntimeStyle() override {
+    return CEF_RUNTIME_STYLE_ALLOY;
+  }
+
+  IMPLEMENT_REFCOUNTING(MainBrowserViewDelegate);
+};
 
 class WindowDelegate : public CefWindowDelegate {
  public:
@@ -44,7 +78,7 @@ class WindowDelegate : public CefWindowDelegate {
 
   void OnWindowCreated(CefRefPtr<CefWindow> window) override {
     window->AddChildView(browser_view_);
-    window->Show();
+    window->CenterWindow(CefSize(1280, 800));
   }
 
   void OnWindowDestroyed(CefRefPtr<CefWindow> window) override {
@@ -66,6 +100,10 @@ class WindowDelegate : public CefWindowDelegate {
     return CefSize(1280, 800);
   }
 
+  cef_runtime_style_t GetWindowRuntimeStyle() override {
+    return CEF_RUNTIME_STYLE_ALLOY;
+  }
+
  private:
   CefRefPtr<CefBrowserView> browser_view_;
   IMPLEMENT_REFCOUNTING(WindowDelegate);
@@ -74,6 +112,10 @@ class WindowDelegate : public CefWindowDelegate {
 }  // namespace
 
 AscensionLogsApp::AscensionLogsApp() = default;
+
+CefRefPtr<CefClient> AscensionLogsApp::GetDefaultClient() {
+  return ClientHandler::GetInstance();
+}
 
 void AscensionLogsApp::OnBeforeCommandLineProcessing(
     const CefString& process_type,
@@ -120,6 +162,12 @@ bool AscensionLogsApp::OnProcessMessageReceived(
 void AscensionLogsApp::OnContextInitialized() {
   CEF_REQUIRE_UI_THREAD();
 
+  static bool window_created = false;
+  if (window_created) {
+    return;
+  }
+  window_created = true;
+
   auto& settings = ascensionlogs::GlobalSettings();
   settings.Load();
 
@@ -136,9 +184,13 @@ void AscensionLogsApp::OnContextInitialized() {
     settings.Save();
   }
 
-  CefBrowserSettings browser_settings;
   CefRefPtr<ClientHandler> handler(new ClientHandler());
+
+  CefBrowserSettings browser_settings;
+
   CefRefPtr<CefBrowserView> browser_view = CefBrowserView::CreateBrowserView(
-      handler, kHomeUrl, browser_settings, nullptr, nullptr, nullptr);
+      handler, SplashDataUri(), browser_settings, nullptr, nullptr,
+      new MainBrowserViewDelegate());
+
   CefWindow::CreateTopLevelWindow(new WindowDelegate(browser_view));
 }

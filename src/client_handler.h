@@ -11,6 +11,8 @@ class ClientHandler : public CefClient,
  public:
   ClientHandler();
 
+  static ClientHandler* GetInstance();
+
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
@@ -19,6 +21,20 @@ class ClientHandler : public CefClient,
   void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
   bool DoClose(CefRefPtr<CefBrowser> browser) override;
   void OnBeforeClose(CefRefPtr<CefBrowser> browser) override;
+
+  bool OnBeforePopup(CefRefPtr<CefBrowser> browser,
+                     CefRefPtr<CefFrame> frame,
+                     int popup_id,
+                     const CefString& target_url,
+                     const CefString& target_frame_name,
+                     CefLifeSpanHandler::WindowOpenDisposition target_disposition,
+                     bool user_gesture,
+                     const CefPopupFeatures& popupFeatures,
+                     CefWindowInfo& windowInfo,
+                     CefRefPtr<CefClient>& client,
+                     CefBrowserSettings& settings,
+                     CefRefPtr<CefDictionaryValue>& extra_info,
+                     bool* no_javascript_access) override;
 
   void OnLoadEnd(CefRefPtr<CefBrowser> browser,
                  CefRefPtr<CefFrame> frame,
@@ -36,10 +52,14 @@ class ClientHandler : public CefClient,
 
  private:
   void InjectBridgeScript(CefRefPtr<CefFrame> frame);
+  void ShowMainWindow(CefRefPtr<CefBrowser> browser);
+  bool IsSplashUrl(const std::string& url) const;
 
   CefRefPtr<CefBrowser> browser_;
   CefRefPtr<CefMessageRouterBrowserSide> message_router_;
   bool is_closing_ = false;
+  bool pending_home_ = true;
+  bool window_shown_ = false;
 
   IMPLEMENT_REFCOUNTING(ClientHandler);
 };

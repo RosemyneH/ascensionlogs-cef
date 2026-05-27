@@ -17,6 +17,8 @@ class AscensionLogsApp : public CefApp,
     return this;
   }
 
+  CefRefPtr<CefClient> GetDefaultClient() override;
+
   void OnBeforeCommandLineProcessing(
       const CefString& process_type,
       CefRefPtr<CefCommandLine> command_line) override;
