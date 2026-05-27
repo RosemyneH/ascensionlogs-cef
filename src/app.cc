@@ -19,9 +19,30 @@ namespace {
 const char kSslCertDir[] = "/etc/ssl/certs";
 #endif
 
+constexpr char kDiskCacheBytes[] = "50331648";   // 48 MiB
+constexpr char kMediaCacheBytes[] = "33554432";  // 32 MiB
+
+void ConfigureMemoryFootprint(CefRefPtr<CefCommandLine> command_line) {
+  command_line->AppendSwitchWithValue("disk-cache-size", kDiskCacheBytes);
+  command_line->AppendSwitchWithValue("media-cache-size", kMediaCacheBytes);
+
+  command_line->AppendSwitch("disable-background-networking");
+  command_line->AppendSwitch("disable-component-update");
+  command_line->AppendSwitch("disable-domain-reliability");
+  command_line->AppendSwitch("disable-sync");
+  command_line->AppendSwitch("enable-low-end-device-mode");
+  command_line->AppendSwitch("process-per-site");
+  command_line->AppendSwitchWithValue("renderer-process-limit", "1");
+  command_line->AppendSwitchWithValue("js-flags", "--max-old-space-size=256");
+  command_line->AppendSwitchWithValue(
+      "disable-features",
+      "TranslateUI,IsolateOrigins,site-per-process,BackForwardCache,"
+      "InterestFeedContentSuggestions,OptimizationHints,MediaRouter");
+}
+
 void ConfigureNetworkAndCerts(CefRefPtr<CefCommandLine> command_line) {
   command_line->AppendSwitch("use-alloy-style");
-  command_line->AppendSwitchWithValue("disk-cache-size", "268435456");
+  ConfigureMemoryFootprint(command_line);
 
 #if defined(__linux__)
   if (std::filesystem::is_directory(kSslCertDir)) {
@@ -176,6 +197,7 @@ void AscensionLogsApp::OnContextInitialized() {
   CefRefPtr<ClientHandler> handler(new ClientHandler());
 
   CefBrowserSettings browser_settings;
+  browser_settings.plugins = STATE_DISABLED;
 
   CefRefPtr<CefBrowserView> browser_view = CefBrowserView::CreateBrowserView(
       handler, SplashDataUri(), browser_settings, nullptr, nullptr,
