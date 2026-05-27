@@ -151,9 +151,12 @@ std::string NativeBridgeHandler::HandleRequest(const std::string& request) {
     const auto info =
         DiscoverAndPersist(settings.Get().game_root, settings.Get().logs_dir);
     if (!info.found && !info.validated) {
-      return "{\"ok\":false,\"error\":\"Logs directory not found\"}";
+      return "{\"ok\":false,\"error\":\"No WoWCombatLog .txt files found under ~/Games or Steam\"}";
     }
     const auto groups = LogGrouper::GroupByDay(info.log_files);
+    if (groups.empty()) {
+      return "{\"ok\":true,\"groups\":[],\"message\":\"No combat log files found yet\"}";
+    }
     std::ostringstream out;
     out << "{\"ok\":true,\"groups\":[";
     bool first_group = true;

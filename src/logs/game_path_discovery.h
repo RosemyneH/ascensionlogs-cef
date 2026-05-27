@@ -50,10 +50,12 @@ class GamePathDiscovery {
 #if defined(_WIN32)
   void CollectWindowsSteamCandidates(std::vector<std::filesystem::path>& candidates);
 #endif
-  bool IsLegacyCombatLogName(const std::filesystem::path& name) const;
+  bool IsCombatLogFile(const std::filesystem::path& filename) const;
+  void AppendLogFile(const std::filesystem::path& path, InstallInfo& info);
   void ScanCombatLogsDir(const std::filesystem::path& combat_logs_dir,
                          InstallInfo& info);
-  void ScanLegacyLogsDir(const std::filesystem::path& logs_dir, InstallInfo& info);
+  void ScanGameLogsDir(const std::filesystem::path& logs_dir, InstallInfo& info);
+  void FindCombatLogFilesOnSystem(InstallInfo& info);
   bool TryGameRoot(const std::filesystem::path& game_root, InstallInfo& info);
   static int InstallScore(const InstallInfo& info);
   static bool IsBetterInstall(const InstallInfo& candidate, const InstallInfo& current);

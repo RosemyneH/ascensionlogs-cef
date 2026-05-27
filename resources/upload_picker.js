@@ -234,7 +234,7 @@
       panel.appendChild(
         el("p", {
           className: "muted",
-          text: "No log files in Logs/CombatLogs yet. Play on this install to create them.",
+          text: "No WoWCombatLog .txt files found in Logs/ yet (e.g. 2026-05-16-13.13.22 WoWCombatLog.txt).",
         })
       );
     } else {

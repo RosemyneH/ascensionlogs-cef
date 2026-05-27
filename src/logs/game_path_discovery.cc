@@ -44,10 +44,44 @@ bool GamePathDiscovery::HasWowExecutable(const fs::path& game_root) {
   return fs::exists(game_root / "Wow.exe", ec);
 }
 
-bool GamePathDiscovery::IsLegacyCombatLogName(const fs::path& name) const {
-  const auto stem = name.string();
-  return stem == "WoWCombatLog.txt" ||
-         (stem.rfind("WoWCombatLog", 0) == 0 && name.extension() == ".txt");
+bool GamePathDiscovery::IsCombatLogFile(const fs::path& filename) const {
+  const auto name = filename.string();
+  if (name.empty() || name.front() == '.') {
+    return false;
+  }
+  if (filename.extension() != ".txt") {
+    return false;
+  }
+  return name.find("WoWCombatLog") != std::string::npos;
+}
+
+void GamePathDiscovery::AppendLogFile(const fs::path& path, InstallInfo& info) {
+  std::error_code ec;
+  if (!fs::is_regular_file(path, ec)) {
+    return;
+  }
+  if (!IsCombatLogFile(path.filename())) {
+    return;
+  }
+  const auto canonical = fs::weakly_canonical(path, ec);
+  const fs::path use = ec ? path : canonical;
+  for (const auto& existing : info.log_files) {
+    if (existing.path == use) {
+      return;
+    }
+  }
+  LogFileInfo file;
+  file.path = use;
+  file.size = fs::file_size(use, ec);
+  file.mtime = fs::last_write_time(use, ec);
+  info.log_files.push_back(file);
+  info.found = true;
+  if (info.logs_dir.empty()) {
+    info.logs_dir = use.parent_path();
+  }
+  if (use.parent_path().filename() == "CombatLogs") {
+    info.combat_logs_dir = use.parent_path();
+  }
 }
 
 void GamePathDiscovery::ScanCombatLogsDir(const fs::path& combat_logs_dir,
@@ -60,24 +94,15 @@ void GamePathDiscovery::ScanCombatLogsDir(const fs::path& combat_logs_dir,
     if (ec || !entry.is_regular_file()) {
       continue;
     }
-    const auto name = entry.path().filename().string();
-    if (!name.empty() && name.front() == '.') {
-      continue;
-    }
-    LogFileInfo file;
-    file.path = entry.path();
-    file.size = entry.file_size(ec);
-    file.mtime = entry.last_write_time(ec);
-    info.log_files.push_back(file);
+    AppendLogFile(entry.path(), info);
   }
-  if (!info.log_files.empty()) {
+  if (!info.log_files.empty() && info.combat_logs_dir.empty()) {
     info.combat_logs_dir = combat_logs_dir;
     info.logs_dir = combat_logs_dir;
-    info.found = true;
   }
 }
 
-void GamePathDiscovery::ScanLegacyLogsDir(const fs::path& logs_dir, InstallInfo& info) {
+void GamePathDiscovery::ScanGameLogsDir(const fs::path& logs_dir, InstallInfo& info) {
   std::error_code ec;
   if (!fs::is_directory(logs_dir, ec)) {
     return;
@@ -86,19 +111,73 @@ void GamePathDiscovery::ScanLegacyLogsDir(const fs::path& logs_dir, InstallInfo&
     if (ec || !entry.is_regular_file()) {
       continue;
     }
-    if (!IsLegacyCombatLogName(entry.path().filename())) {
-      continue;
+    AppendLogFile(entry.path(), info);
+  }
+}
+
+void GamePathDiscovery::FindCombatLogFilesOnSystem(InstallInfo& info) {
+#if !defined(_WIN32)
+  const std::string home = paths::HomeDir();
+  const std::string cmd =
+      "find '" + home + "/.local/share/Steam' '" + home + "/Games' -name "
+      "'*WoWCombatLog*.txt' 2>/dev/null";
+  FILE* pipe = popen(cmd.c_str(), "r");
+  if (!pipe) {
+    return;
+  }
+  std::array<char, 4096> buf{};
+  while (fgets(buf.data(), static_cast<int>(buf.size()), pipe)) {
+    std::string line(buf.data());
+    while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) {
+      line.pop_back();
     }
-    LogFileInfo file;
-    file.path = entry.path();
-    file.size = entry.file_size(ec);
-    file.mtime = entry.last_write_time(ec);
-    info.log_files.push_back(file);
+    if (!line.empty()) {
+      AppendLogFile(fs::path(line), info);
+    }
   }
-  if (!info.log_files.empty()) {
-    info.logs_dir = logs_dir;
-    info.found = true;
+  pclose(pipe);
+#else
+  std::vector<fs::path> roots;
+  if (const char* local = std::getenv("LOCALAPPDATA")) {
+    roots.emplace_back(local);
   }
+  if (const char* pf = std::getenv("ProgramFiles")) {
+    roots.emplace_back(pf);
+  }
+  if (const char* pf86 = std::getenv("ProgramFiles(x86)")) {
+    roots.emplace_back(pf86);
+  }
+  for (const auto& root : roots) {
+    struct Item {
+      fs::path path;
+      int depth;
+    };
+    std::vector<Item> stack{{root, 0}};
+    std::error_code ec;
+    while (!stack.empty()) {
+      auto current = stack.back();
+      stack.pop_back();
+      if (current.depth > 12) {
+        continue;
+      }
+      for (const auto& entry : fs::directory_iterator(
+               current.path, fs::directory_options::skip_permission_denied, ec)) {
+        if (ec) {
+          ec.clear();
+          continue;
+        }
+        if (entry.is_regular_file(ec) && IsCombatLogFile(entry.path().filename())) {
+          AppendLogFile(entry.path(), info);
+        } else if (entry.is_directory(ec)) {
+          const auto name = entry.path().filename().string();
+          if (!ShouldPruneSearchDir(name)) {
+            stack.push_back({entry.path(), current.depth + 1});
+          }
+        }
+      }
+    }
+  }
+#endif
 }
 
 void GamePathDiscovery::FinalizeInfo(InstallInfo& info) {
@@ -129,18 +208,16 @@ bool GamePathDiscovery::TryGameRoot(const fs::path& game_root, InstallInfo& info
   info.log_files.clear();
   info.combat_logs_dir.clear();
 
-  const fs::path combat_logs = game_root / "Logs" / "CombatLogs";
-  ScanCombatLogsDir(combat_logs, info);
-  if (!info.found) {
-    ScanLegacyLogsDir(game_root / "Logs", info);
-  }
+  const fs::path logs_dir = game_root / "Logs";
+  ScanCombatLogsDir(logs_dir / "CombatLogs", info);
+  ScanGameLogsDir(logs_dir, info);
 
   if (!info.found) {
     if (!has_exe) {
       return false;
     }
     info.message =
-        "Game install found. Combat logs appear in Logs/CombatLogs after you play.";
+        "Game install found. Combat logs are written to Logs/ as WoWCombatLog .txt files.";
     return true;
   }
 
@@ -504,11 +581,16 @@ InstallInfo GamePathDiscovery::Discover() {
   }
 #endif
 
+  FindCombatLogFilesOnSystem(best);
+  if (!best.log_files.empty()) {
+    FinalizeInfo(best);
+  }
+
   if (best.validated) {
     best.needs_setup = false;
     if (!best.found && best.message.empty()) {
       best.message =
-          "Ascension.exe found. Combat logs appear in Logs/CombatLogs after you play.";
+          "Ascension.exe found. Play with combat logging to create Logs/*WoWCombatLog*.txt.";
     }
   } else if (!best.found) {
     best.needs_setup = true;
