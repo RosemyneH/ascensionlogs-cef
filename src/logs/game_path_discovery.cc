@@ -31,22 +31,30 @@ void GamePathDiscovery::AddCandidate(std::vector<fs::path>& candidates,
   }
 }
 
-bool GamePathDiscovery::IsCombatLogName(const fs::path& name) const {
+bool GamePathDiscovery::HasGameExecutable(const fs::path& game_root) {
+  std::error_code ec;
+  return fs::exists(game_root / "Ascension.exe", ec) ||
+         fs::exists(game_root / "Wow.exe", ec);
+}
+
+bool GamePathDiscovery::IsLegacyCombatLogName(const fs::path& name) const {
   const auto stem = name.string();
   return stem == "WoWCombatLog.txt" ||
          (stem.rfind("WoWCombatLog", 0) == 0 && name.extension() == ".txt");
 }
 
-void GamePathDiscovery::ScanLogsDir(const fs::path& logs_dir, InstallInfo& info) {
+void GamePathDiscovery::ScanCombatLogsDir(const fs::path& combat_logs_dir,
+                                          InstallInfo& info) {
   std::error_code ec;
-  if (!fs::is_directory(logs_dir, ec)) {
+  if (!fs::is_directory(combat_logs_dir, ec)) {
     return;
   }
-  for (const auto& entry : fs::directory_iterator(logs_dir, ec)) {
+  for (const auto& entry : fs::directory_iterator(combat_logs_dir, ec)) {
     if (ec || !entry.is_regular_file()) {
       continue;
     }
-    if (!IsCombatLogName(entry.path().filename())) {
+    const auto name = entry.path().filename().string();
+    if (!name.empty() && name.front() == '.') {
       continue;
     }
     LogFileInfo file;
@@ -56,54 +64,122 @@ void GamePathDiscovery::ScanLogsDir(const fs::path& logs_dir, InstallInfo& info)
     info.log_files.push_back(file);
   }
   if (!info.log_files.empty()) {
-    auto best = std::max_element(
-        info.log_files.begin(), info.log_files.end(),
-        [](const LogFileInfo& a, const LogFileInfo& b) { return a.mtime < b.mtime; });
-    info.latest_log = best->path;
-    info.logs_dir = logs_dir;
+    info.combat_logs_dir = combat_logs_dir;
+    info.logs_dir = combat_logs_dir;
     info.found = true;
-    if (info.game_root.empty()) {
-      info.game_root = logs_dir.parent_path();
-    }
   }
 }
 
-void GamePathDiscovery::SearchForCombatLogs(const fs::path& root,
-                                            int max_depth,
-                                            InstallInfo& info) {
+void GamePathDiscovery::ScanLegacyLogsDir(const fs::path& logs_dir, InstallInfo& info) {
+  std::error_code ec;
+  if (!fs::is_directory(logs_dir, ec)) {
+    return;
+  }
+  for (const auto& entry : fs::directory_iterator(logs_dir, ec)) {
+    if (ec || !entry.is_regular_file()) {
+      continue;
+    }
+    if (!IsLegacyCombatLogName(entry.path().filename())) {
+      continue;
+    }
+    LogFileInfo file;
+    file.path = entry.path();
+    file.size = entry.file_size(ec);
+    file.mtime = entry.last_write_time(ec);
+    info.log_files.push_back(file);
+  }
+  if (!info.log_files.empty()) {
+    info.logs_dir = logs_dir;
+    info.found = true;
+  }
+}
+
+void GamePathDiscovery::FinalizeInfo(InstallInfo& info) {
+  if (!info.found || info.log_files.empty()) {
+    info.latest_log.clear();
+    return;
+  }
+  auto best = std::max_element(
+      info.log_files.begin(), info.log_files.end(),
+      [](const LogFileInfo& a, const LogFileInfo& b) { return a.mtime < b.mtime; });
+  info.latest_log = best->path;
+  if (info.game_root.empty() && !info.logs_dir.empty()) {
+    info.game_root = info.logs_dir.parent_path().parent_path();
+  }
+}
+
+bool GamePathDiscovery::TryGameRoot(const fs::path& game_root, InstallInfo& info) {
+  std::error_code ec;
+  if (!fs::is_directory(game_root, ec)) {
+    return false;
+  }
+
+  const bool has_exe = HasGameExecutable(game_root);
+  info.game_root = game_root;
+  info.validated = has_exe;
+  info.log_files.clear();
+  info.combat_logs_dir.clear();
+
+  const fs::path combat_logs = game_root / "Logs" / "CombatLogs";
+  ScanCombatLogsDir(combat_logs, info);
+  if (!info.found) {
+    ScanLegacyLogsDir(game_root / "Logs", info);
+  }
+
+  if (!info.found) {
+    return false;
+  }
+
+  FinalizeInfo(info);
+  if (!has_exe) {
+    info.needs_setup = true;
+    info.message =
+        "Found combat logs but Ascension.exe was not found in this folder. "
+        "Confirm your game install path.";
+  }
+  return true;
+}
+
+void GamePathDiscovery::SearchForGameRoots(const fs::path& root,
+                                           int max_depth,
+                                           InstallInfo& info) {
   std::error_code ec;
   if (!fs::exists(root, ec)) {
     return;
   }
+  if (TryGameRoot(root, info) && info.validated) {
+    return;
+  }
+
   struct Item {
     fs::path path;
     int depth;
   };
   std::vector<Item> stack{{root, 0}};
-  while (!stack.empty() && !info.found) {
+  while (!stack.empty()) {
+    if (info.found && info.validated) {
+      return;
+    }
     auto current = stack.back();
     stack.pop_back();
     if (current.depth > max_depth) {
       continue;
     }
+    if (current.depth > 0 && HasGameExecutable(current.path)) {
+      if (TryGameRoot(current.path, info)) {
+        return;
+      }
+    }
     for (const auto& entry : fs::directory_iterator(current.path, ec)) {
-      if (ec) {
+      if (ec || !entry.is_directory()) {
         continue;
       }
-      if (entry.is_directory()) {
-        const auto name = entry.path().filename().string();
-        if (name == "node_modules" || name == ".git" || name == "Cache") {
-          continue;
-        }
-        stack.push_back({entry.path(), current.depth + 1});
+      const auto name = entry.path().filename().string();
+      if (name == "node_modules" || name == ".git" || name == "Cache" ||
+          name == ".wine" || name == "drive_c") {
         continue;
       }
-      if (entry.is_regular_file() && IsCombatLogName(entry.path().filename())) {
-        ScanLogsDir(entry.path().parent_path(), info);
-        if (info.found) {
-          return;
-        }
-      }
+      stack.push_back({entry.path(), current.depth + 1});
     }
   }
 }
@@ -113,21 +189,40 @@ InstallInfo GamePathDiscovery::Discover() {
   std::vector<fs::path> game_candidates;
 
   if (!override_logs_dir_.empty()) {
-    ScanLogsDir(override_logs_dir_, info);
-    if (info.found) {
+    std::error_code ec;
+    if (fs::is_directory(override_logs_dir_, ec)) {
+      if (override_logs_dir_.filename() == "CombatLogs") {
+        ScanCombatLogsDir(override_logs_dir_, info);
+      } else {
+        ScanCombatLogsDir(override_logs_dir_ / "CombatLogs", info);
+        if (!info.found) {
+          ScanLegacyLogsDir(override_logs_dir_, info);
+        }
+      }
+      if (!override_game_root_.empty()) {
+        info.game_root = override_game_root_;
+        info.validated = HasGameExecutable(override_game_root_);
+      }
+      FinalizeInfo(info);
+      if (info.found && !info.validated) {
+        info.needs_setup = true;
+        info.message = "Combat logs found but Ascension.exe is missing at the saved path.";
+      }
       return info;
     }
   }
 
   if (!override_game_root_.empty()) {
     AddCandidate(game_candidates, override_game_root_);
-    AddCandidate(game_candidates, override_game_root_ / "Logs");
   }
 
 #if !defined(_WIN32)
   AddCandidate(game_candidates, paths::ReadSymlinkTarget(
                                     fs::path(paths::HomeDir()) / ".config" /
                                     "projectascension"));
+  AddCandidate(game_candidates, fs::path(paths::HomeDir()) / "Games" / "client");
+  AddCandidate(game_candidates, fs::path(paths::HomeDir()) / "Games");
+
   const fs::path lutris_games =
       fs::path(paths::HomeDir()) / ".config" / "lutris" / "games";
   std::error_code ec;
@@ -161,9 +256,6 @@ InstallInfo GamePathDiscovery::Discover() {
       }
     }
   }
-  AddCandidate(game_candidates, fs::path(paths::HomeDir()) / "Games");
-  AddCandidate(game_candidates, fs::path(paths::HomeDir()) / ".local" / "share" /
-                                    "lutris" / "runners");
 #else
   AddCandidate(game_candidates, "C:/Program Files/Ascension Launcher");
   AddCandidate(game_candidates, "C:/Program Files (x86)/Ascension Launcher");
@@ -176,21 +268,21 @@ InstallInfo GamePathDiscovery::Discover() {
 #endif
 
   for (const auto& game : game_candidates) {
-    ScanLogsDir(game / "Logs", info);
-    if (info.found) {
-      info.game_root = game;
-      return info;
-    }
-    SearchForCombatLogs(game, 4, info);
-    if (info.found) {
-      info.game_root = game;
+    if (TryGameRoot(game, info)) {
       return info;
     }
   }
 
 #if !defined(_WIN32)
-  SearchForCombatLogs(fs::path(paths::HomeDir()) / "Games", 5, info);
+  SearchForGameRoots(fs::path(paths::HomeDir()) / "Games", 5, info);
 #endif
+
+  if (!info.found) {
+    info.needs_setup = true;
+    info.message =
+        "Could not find Ascension.exe with Logs/CombatLogs. Set your game folder "
+        "(e.g. ~/Games/client).";
+  }
 
   return info;
 }

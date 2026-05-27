@@ -15,9 +15,13 @@ struct LogFileInfo {
 struct InstallInfo {
   std::filesystem::path game_root;
   std::filesystem::path logs_dir;
+  std::filesystem::path combat_logs_dir;
   std::vector<LogFileInfo> log_files;
   std::filesystem::path latest_log;
   bool found = false;
+  bool validated = false;
+  bool needs_setup = false;
+  std::string message;
 };
 
 class GamePathDiscovery {
@@ -33,11 +37,16 @@ class GamePathDiscovery {
 
   void AddCandidate(std::vector<std::filesystem::path>& candidates,
                     const std::filesystem::path& path);
-  bool IsCombatLogName(const std::filesystem::path& name) const;
-  void ScanLogsDir(const std::filesystem::path& logs_dir, InstallInfo& info);
-  void SearchForCombatLogs(const std::filesystem::path& root,
-                           int max_depth,
-                           InstallInfo& info);
+  static bool HasGameExecutable(const std::filesystem::path& game_root);
+  bool IsLegacyCombatLogName(const std::filesystem::path& name) const;
+  void ScanCombatLogsDir(const std::filesystem::path& combat_logs_dir,
+                         InstallInfo& info);
+  void ScanLegacyLogsDir(const std::filesystem::path& logs_dir, InstallInfo& info);
+  bool TryGameRoot(const std::filesystem::path& game_root, InstallInfo& info);
+  void SearchForGameRoots(const std::filesystem::path& root,
+                          int max_depth,
+                          InstallInfo& info);
+  void FinalizeInfo(InstallInfo& info);
 };
 
 }  // namespace ascensionlogs

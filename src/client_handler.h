@@ -52,6 +52,7 @@ class ClientHandler : public CefClient,
 
  private:
   void InjectBridgeScript(CefRefPtr<CefFrame> frame);
+  void InjectUploadPicker(CefRefPtr<CefFrame> frame);
   void ShowMainWindow(CefRefPtr<CefBrowser> browser);
   bool IsSplashUrl(const std::string& url) const;
 

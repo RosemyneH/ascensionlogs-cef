@@ -18,10 +18,10 @@ ClientHandler* g_instance = nullptr;
 
 const char kHomeUrl[] = "https://ascensionlogs.gg/";
 
-std::string ReadBridgeScript() {
+std::string ReadResourceFile(const char* name) {
   std::vector<std::string> candidates = {
-      ASCENSIONLOGS_RESOURCE_DIR "/ascension_logs_bridge.js",
-      "resources/ascension_logs_bridge.js",
+      std::string(ASCENSIONLOGS_RESOURCE_DIR "/") + name,
+      std::string("resources/") + name,
   };
   for (const auto& path : candidates) {
     std::ifstream in(path);
@@ -32,6 +32,14 @@ std::string ReadBridgeScript() {
     }
   }
   return {};
+}
+
+bool IsUploadPageUrl(const std::string& url) {
+  const auto pos = url.find("ascensionlogs.gg");
+  if (pos == std::string::npos) {
+    return false;
+  }
+  return url.find("/upload", pos) != std::string::npos;
 }
 
 }  // namespace
@@ -144,6 +152,9 @@ void ClientHandler::OnLoadEnd(CefRefPtr<CefBrowser> browser,
   if (url.find("ascensionlogs.gg") != std::string::npos ||
       url.find("localhost") != std::string::npos) {
     InjectBridgeScript(frame);
+    if (IsUploadPageUrl(url)) {
+      InjectUploadPicker(frame);
+    }
   }
 }
 
@@ -157,7 +168,15 @@ bool ClientHandler::OnProcessMessageReceived(
 }
 
 void ClientHandler::InjectBridgeScript(CefRefPtr<CefFrame> frame) {
-  const std::string script = ReadBridgeScript();
+  const std::string script = ReadResourceFile("ascension_logs_bridge.js");
+  if (script.empty()) {
+    return;
+  }
+  frame->ExecuteJavaScript(script, frame->GetURL(), 0);
+}
+
+void ClientHandler::InjectUploadPicker(CefRefPtr<CefFrame> frame) {
+  const std::string script = ReadResourceFile("upload_picker.js");
   if (script.empty()) {
     return;
   }

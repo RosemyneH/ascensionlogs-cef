@@ -35,6 +35,8 @@ set(ASCENSIONLOGS_SRCS
   src/config/settings_store.h
   src/logs/game_path_discovery.cc
   src/logs/game_path_discovery.h
+  src/logs/discovery_util.cc
+  src/logs/discovery_util.h
   src/logs/log_grouper.cc
   src/logs/log_grouper.h
   src/logs/log_prepare.cc

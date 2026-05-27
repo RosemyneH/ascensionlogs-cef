@@ -2,7 +2,7 @@
 
 #include "client_handler.h"
 #include "config/settings_store.h"
-#include "logs/game_path_discovery.h"
+#include "logs/discovery_util.h"
 
 #include "include/cef_browser.h"
 #include "include/cef_command_line.h"
@@ -171,18 +171,7 @@ void AscensionLogsApp::OnContextInitialized() {
   auto& settings = ascensionlogs::GlobalSettings();
   settings.Load();
 
-  ascensionlogs::GamePathDiscovery discovery(settings.Get().game_root,
-                                             settings.Get().logs_dir);
-  const auto info = discovery.Discover();
-  if (info.found) {
-    if (settings.Mutable().game_root.empty()) {
-      settings.Mutable().game_root = info.game_root;
-    }
-    if (settings.Mutable().logs_dir.empty()) {
-      settings.Mutable().logs_dir = info.logs_dir;
-    }
-    settings.Save();
-  }
+  ascensionlogs::DiscoverAndPersist(settings.Get().game_root, settings.Get().logs_dir);
 
   CefRefPtr<ClientHandler> handler(new ClientHandler());
 

@@ -1,6 +1,7 @@
 #include "bridge/native_bridge.h"
 
 #include "config/settings_store.h"
+#include "logs/discovery_util.h"
 #include "logs/game_path_discovery.h"
 #include "logs/log_grouper.h"
 #include "logs/log_prepare.h"
@@ -107,20 +108,48 @@ std::string NativeBridgeHandler::HandleRequest(const std::string& request) {
 
   auto& settings = GlobalSettings();
 
-  if (method == "getInstallInfo") {
-    GamePathDiscovery discovery(settings.Get().game_root, settings.Get().logs_dir);
-    const auto info = discovery.Discover();
+  auto formatInstallInfo = [](const InstallInfo& info) {
     std::ostringstream out;
-    out << "{\"ok\":true,\"found\":" << (info.found ? "true" : "false")
+    out << "{\"ok\":true"
+        << ",\"found\":" << (info.found ? "true" : "false")
+        << ",\"validated\":" << (info.validated ? "true" : "false")
+        << ",\"needsSetup\":" << (info.needs_setup ? "true" : "false")
         << ",\"gameRoot\":" << json::Escape(info.game_root.string())
         << ",\"logsDir\":" << json::Escape(info.logs_dir.string())
-        << ",\"latestLog\":" << json::Escape(info.latest_log.string()) << "}";
+        << ",\"combatLogsDir\":" << json::Escape(info.combat_logs_dir.string())
+        << ",\"latestLog\":" << json::Escape(info.latest_log.string())
+        << ",\"message\":" << json::Escape(info.message) << "}";
+    return out.str();
+  };
+
+  if (method == "getInstallInfo") {
+    const auto info =
+        DiscoverAndPersist(settings.Get().game_root, settings.Get().logs_dir);
+    return formatInstallInfo(info);
+  }
+
+  if (method == "setGameRoot") {
+    const std::string path = ExtractStringField(payload, "gameRoot");
+    if (path.empty()) {
+      return "{\"ok\":false,\"error\":\"gameRoot required\"}";
+    }
+    const auto info = DiscoverAndPersist(path, {});
+    if (!info.found) {
+      return "{\"ok\":false,\"error\":" + json::Escape(info.message.empty()
+                                                             ? "No combat logs found"
+                                                             : info.message) +
+             "}";
+    }
+    std::ostringstream out;
+    out << "{\"ok\":true";
+    out << ",\"needsSetup\":" << (info.needs_setup ? "true" : "false");
+    out << ",\"validated\":" << (info.validated ? "true" : "false") << "}";
     return out.str();
   }
 
   if (method == "listLogs") {
-    GamePathDiscovery discovery(settings.Get().game_root, settings.Get().logs_dir);
-    const auto info = discovery.Discover();
+    const auto info =
+        DiscoverAndPersist(settings.Get().game_root, settings.Get().logs_dir);
     if (!info.found) {
       return "{\"ok\":false,\"error\":\"Logs directory not found\"}";
     }
@@ -159,16 +188,16 @@ std::string NativeBridgeHandler::HandleRequest(const std::string& request) {
       req.bundle_mode = BundleMode::kSingle;
     }
     if (req.paths.empty()) {
-      GamePathDiscovery discovery(settings.Get().game_root, settings.Get().logs_dir);
-      const auto info = discovery.Discover();
+      const auto info =
+          DiscoverAndPersist(settings.Get().game_root, settings.Get().logs_dir);
       if (!info.found || info.latest_log.empty()) {
         return "{\"ok\":false,\"error\":\"No combat log found\"}";
       }
       req.paths.push_back(info.latest_log);
     }
     if (ExtractBoolField(payload, "bundleDay") && req.paths.size() == 1) {
-      GamePathDiscovery discovery(settings.Get().game_root, settings.Get().logs_dir);
-      const auto info = discovery.Discover();
+      const auto info =
+          DiscoverAndPersist(settings.Get().game_root, settings.Get().logs_dir);
       const auto groups = LogGrouper::GroupByDay(info.log_files);
       const std::string day = LogGrouper::DayKey(
           std::filesystem::last_write_time(req.paths.front()));

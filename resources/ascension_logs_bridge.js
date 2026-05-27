@@ -44,5 +44,8 @@
       window.location.href = "https://ascensionlogs.gg/upload";
       return callNative("openUploadPage", {});
     },
+    setGameRoot: function (options) {
+      return callNative("setGameRoot", options || {});
+    },
   };
 })();
