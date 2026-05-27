@@ -53,6 +53,15 @@ jobs:
             libxi-dev libxtst-dev libdrm-dev libgbm-dev libpango1.0-dev \
             libcairo2-dev libasound2-dev
 
+      - name: Setup vcpkg (Windows)
+        if: runner.os == 'Windows'
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgDirectory: ${{ github.workspace }}/vcpkg
+          vcpkgGitCommitId: 56a88f16eb18ad9a50385c3b8b298bd373614834
+          runVcpkgInstall: true
+          vcpkgJsonGlob: "${{ github.workspace }}/vcpkg.json"
+
       - name: Configure and build (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -61,6 +70,9 @@ jobs:
 
       - name: Configure and build (Windows)
         if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows
           cmake --build build --config Release -j

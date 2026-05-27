@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Ascension Logs Desktop — Setup</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; line-height: 1.5; }
+    code { background: #1e1e2e; color: #cdd6f4; padding: 0.1rem 0.35rem; border-radius: 4px; }
+    pre { background: #11111b; color: #cdd6f4; padding: 1rem; overflow-x: auto; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Ascension Logs Desktop (CEF)</h1>
+
+  <h2>Linux</h2>
+  <pre>bash scripts/fetch-cef.sh
+sudo apt install build-essential cmake libcurl4-openssl-dev \
+  libgtk-3-dev libnss3-dev libx11-dev libxrandr-dev libxcomposite-dev \
+  libxdamage-dev libxext-dev libxfixes-dev libxi-dev libxtst-dev \
+  libdrm-dev libgbm-dev libpango1.0-dev libcairo2-dev libasound2-dev
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+./build/Release/AscensionLogs</pre>
+
+  <h2>Windows</h2>
+  <p>Requires <a href="https://vcpkg.io">vcpkg</a> for libcurl (HTTP uploads).</p>
+  <pre>git clone https://github.com/microsoft/vcpkg.git C:\vcpkg
+C:\vcpkg\bootstrap-vcpkg.bat
+C:\vcpkg\vcpkg install curl:x64-windows
+
+.\scripts\fetch-cef.ps1
+cmake -S . -B build `
+  -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake `
+  -DVCPKG_TARGET_TRIPLET=x64-windows
+cmake --build build --config Release -j
+.\build\Release\AscensionLogs.exe</pre>
+
+  <p>Or set <code>VCPKG_ROOT=C:\vcpkg</code> and CMake will pick up the toolchain automatically.</p>
+</body>
+</html>

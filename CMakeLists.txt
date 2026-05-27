@@ -10,7 +10,13 @@ endif()
 
 set(CEF_ROOT "${CMAKE_SOURCE_DIR}/third_party/cef" CACHE PATH "CEF binary distribution root")
 if(NOT EXISTS "${CEF_ROOT}/CMakeLists.txt")
-  message(FATAL_ERROR "CEF not found at ${CEF_ROOT}. Run scripts/fetch-cef.sh")
+  message(FATAL_ERROR
+    "CEF not found at ${CEF_ROOT}. Run scripts/fetch-cef.sh (Linux) or scripts/fetch-cef.ps1 (Windows)")
+endif()
+
+if(WIN32 AND NOT CMAKE_TOOLCHAIN_FILE AND DEFINED ENV{VCPKG_ROOT})
+  set(CMAKE_TOOLCHAIN_FILE "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+      CACHE STRING "vcpkg toolchain")
 endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CEF_ROOT}/cmake")
@@ -70,6 +76,9 @@ SET_EXECUTABLE_TARGET_PROPERTIES(${CEF_TARGET})
 add_dependencies(${CEF_TARGET} libcef_dll_wrapper)
 
 find_package(CURL REQUIRED)
+if(NOT TARGET CURL::libcurl AND TARGET libcurl)
+  add_library(CURL::libcurl ALIAS libcurl)
+endif()
 target_include_directories(${CEF_TARGET} PRIVATE
   ${CMAKE_SOURCE_DIR}/src
   ${CMAKE_SOURCE_DIR}/third_party/miniz
@@ -78,12 +87,17 @@ target_compile_definitions(${CEF_TARGET} PRIVATE
   APP_VERSION="${APP_VERSION}"
   ASCENSIONLOGS_RESOURCE_DIR="${CMAKE_SOURCE_DIR}/resources"
 )
+if(MSVC)
+  set(_miniz_suppress "/wd4505")
+else()
+  set(_miniz_suppress "-Wno-unused-function")
+endif()
 set_source_files_properties(
   third_party/miniz/miniz.c
   third_party/miniz/miniz_zip.c
   third_party/miniz/miniz_tinfl.c
   third_party/miniz/miniz_tdef.c
-  PROPERTIES COMPILE_FLAGS "-Wno-unused-function"
+  PROPERTIES COMPILE_OPTIONS "${_miniz_suppress}"
 )
 target_link_libraries(${CEF_TARGET} PRIVATE
   libcef_lib
