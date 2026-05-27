@@ -75,11 +75,7 @@ jobs:
       - name: Build (Linux)
         if: runner.os == 'Linux'
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DAPP_VERSION="$VERSION"
-          cmake --build build -j"$(nproc)"
-          cd build/Release && tar czf "../../${{ matrix.artifact }}.tar.gz" .
-          bash scripts/build-appimage.sh "${GITHUB_REF_NAME}"
+          bash scripts/build-linux-release.sh "${GITHUB_REF_NAME}" "${{ matrix.artifact }}"
 
       - name: Build (Windows)
         if: runner.os == 'Windows'
@@ -95,14 +91,22 @@ jobs:
           cmake --build build --config Release -j
           Compress-Archive -Path build/Release/* -DestinationPath "${{ matrix.artifact }}.zip"
 
-      - name: Upload artifact
+      - name: Upload Linux artifacts
+        if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
           path: |
             ${{ matrix.artifact }}.tar.gz
             AscensionLogs-x86_64.AppImage
-            ${{ matrix.artifact }}.zip
+            ascensionlogs_*_amd64.deb
+
+      - name: Upload Windows artifact
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}.zip
 
   release:
     needs: build

@@ -39,22 +39,10 @@ exec "${APPDIR}/AscensionLogs" "$@"
 EOF
 chmod +x "${APPDIR}/AppRun"
 
+bash "${ROOT}/scripts/ensure-packaging-icon.sh"
 cp "${ROOT}/packaging/ascension-logs.desktop" "${APPDIR}/ascension-logs.desktop"
 
 ICON="${ROOT}/packaging/ascension-logs.png"
-if [[ ! -f "${ICON}" ]]; then
-  if command -v magick >/dev/null 2>&1; then
-    magick -size 256x256 "xc:#1e1e2e" \
-      -fill "#cba6f7" -gravity center -pointsize 72 -annotate 0 "AL" \
-      "${ICON}"
-  elif command -v convert >/dev/null 2>&1; then
-    convert -size 256x256 "xc:#1e1e2e" \
-      -fill "#cba6f7" -gravity center -pointsize 72 -annotate 0 "AL" \
-      "${ICON}"
-  else
-    echo "Warning: packaging/ascension-logs.png missing and ImageMagick not found" >&2
-  fi
-fi
 if [[ -f "${ICON}" ]]; then
   cp "${ICON}" "${APPDIR}/ascension-logs.png"
 fi

@@ -1,0 +1,45 @@
+name: ascensionlogs
+arch: amd64
+platform: linux
+version: "${NFPM_VERSION}"
+section: utils
+priority: optional
+maintainer: Ascension Logs Contributors
+description: |
+  Desktop client for ascensionlogs.gg — combat log discovery, zip, and upload.
+vendor: ascensionlogs
+homepage: https://ascensionlogs.gg
+license: MIT
+
+depends:
+  - libgtk-3-0
+  - libnss3
+  - libatk1.0-0
+  - libcairo2
+  - libasound2t64 | libasound2
+  - libgbm1
+  - libx11-6
+  - libxcomposite1
+  - libxdamage1
+  - libxext6
+  - libxfixes3
+  - libxi6
+  - libxrandr2
+  - libpango-1.0-0
+  - libcups2
+  - libdrm2
+  - libxkbcommon0
+  - libcurl4t64 | libcurl4
+
+contents:
+  - src: build/pkgroot/opt/ascensionlogs
+    dst: /opt/ascensionlogs
+    type: tree
+  - src: build/pkgroot/usr/bin/ascensionlogs
+    dst: /usr/bin/ascensionlogs
+    file_info:
+      mode: 0755
+  - src: packaging/ascension-logs-deb.desktop
+    dst: /usr/share/applications/ascension-logs.desktop
+    file_info:
+      mode: 0644

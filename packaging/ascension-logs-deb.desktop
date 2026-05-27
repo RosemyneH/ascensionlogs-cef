@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ascension Logs
+Comment=Desktop client for ascensionlogs.gg
+Exec=ascensionlogs
+Icon=ascension-logs
+Categories=Game;Utility;
+Terminal=false
+StartupWMClass=Ascension Logs

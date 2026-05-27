@@ -1,5 +1,6 @@
 /build/
 *.AppImage
+ascensionlogs_*_amd64.deb
 /out/
 /third_party/cef/
 /third_party/miniz/.git/
