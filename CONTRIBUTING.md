@@ -13,7 +13,7 @@ Thanks for taking a look. This is a one-person side project, but help is genuine
 ## Before you start
 
 1. Read the [README](README.md) so you know what the app is for.
-2. Skim [docs/setup.html](docs/setup.html) if you plan to build locally.
+2. Skim the [Wiki Setup guide](https://github.com/RosemyneH/ascensionlogs-cef/wiki/Setup) if you plan to build locally.
 3. Follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Reporting a bug
@@ -91,6 +91,14 @@ Place images in `docs/screenshots/` with these names (or update the README table
 | `bundle-day.png` | Optional: same-day bundle or upload success |
 
 Use PNG or JPG, reasonable file size (under ~1 MB each if you can).
+
+## Wiki docs
+
+Setup and API docs live in [`wiki/`](wiki/). After changing them, publish to GitHub:
+
+```bash
+bash scripts/sync-wiki.sh
+```
 
 ## Questions
 

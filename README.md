@@ -58,7 +58,7 @@ cmake --build build --config Release
 .\build\Release\AscensionLogs.exe
 ```
 
-More detail: [docs/setup.html](docs/setup.html)
+More detail: **[Wiki → Setup](https://github.com/RosemyneH/ascensionlogs-cef/wiki/Setup)**
 
 ---
 
@@ -92,7 +92,7 @@ await window.ascensionLogs.prepareLog({ paths: ["..."], bundleDay: "2026-05-27" 
 await window.ascensionLogs.uploadPrepared({ zipPath: "...", title: "My raid night" });
 ```
 
-API details: [docs/desktop-extension.html](docs/desktop-extension.html)
+API details: **[Wiki → Desktop API](https://github.com/RosemyneH/ascensionlogs-cef/wiki/Desktop-API)**
 
 ### 4. If logs aren’t found
 
@@ -132,7 +132,8 @@ Until those images exist, this section will show broken image links on GitHub—
 | `src/` | App code (browser shell, log discovery, upload) |
 | `resources/` | JavaScript bridge injected into ascensionlogs.gg |
 | `scripts/` | Download CEF for local builds |
-| `docs/` | Setup and API notes (HTML) |
+| `wiki/` | Wiki source (publish with `scripts/sync-wiki.sh`) |
+| `docs/screenshots/` | Images for this README |
 | `.github/workflows/` | CI builds and release packages |
 
 ---
@@ -142,6 +143,12 @@ Until those images exist, this section will show broken image links on GitHub—
 This project is licensed under the [MIT License](LICENSE). Third-party libraries (including CEF and miniz) have their own licenses in `third_party/`.
 
 ---
+
+## Documentation
+
+Full guides live on the **[GitHub Wiki](https://github.com/RosemyneH/ascensionlogs-cef/wiki)** ([Setup](https://github.com/RosemyneH/ascensionlogs-cef/wiki/Setup), [Desktop API](https://github.com/RosemyneH/ascensionlogs-cef/wiki/Desktop-API)).
+
+Wiki pages are edited in the [`wiki/`](wiki/) folder and published with `bash scripts/sync-wiki.sh` (enable Wikis in repo settings first).
 
 ## Got feedback?
 
