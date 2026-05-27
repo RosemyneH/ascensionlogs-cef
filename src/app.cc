@@ -6,7 +6,6 @@
 
 #include "include/cef_browser.h"
 #include "include/cef_command_line.h"
-#include "include/cef_parser.h"
 #include "include/views/cef_browser_view.h"
 #include "include/views/cef_window.h"
 #include "include/wrapper/cef_helpers.h"
@@ -19,8 +18,9 @@ namespace {
 const char kSslCertDir[] = "/etc/ssl/certs";
 #endif
 
-constexpr char kDiskCacheBytes[] = "50331648";   // 48 MiB
-constexpr char kMediaCacheBytes[] = "33554432";  // 32 MiB
+constexpr char kHomeUrl[] = "https://ascensionlogs.gg/";
+constexpr char kDiskCacheBytes[] = "33554432";   // 32 MiB
+constexpr char kMediaCacheBytes[] = "16777216";  // 16 MiB
 
 void ConfigureMemoryFootprint(CefRefPtr<CefCommandLine> command_line) {
   command_line->AppendSwitchWithValue("disk-cache-size", kDiskCacheBytes);
@@ -30,14 +30,19 @@ void ConfigureMemoryFootprint(CefRefPtr<CefCommandLine> command_line) {
   command_line->AppendSwitch("disable-component-update");
   command_line->AppendSwitch("disable-domain-reliability");
   command_line->AppendSwitch("disable-sync");
+  command_line->AppendSwitch("disable-webrtc");
+  command_line->AppendSwitch("disable-gpu-shader-disk-cache");
   command_line->AppendSwitch("enable-low-end-device-mode");
   command_line->AppendSwitch("process-per-site");
   command_line->AppendSwitchWithValue("renderer-process-limit", "1");
-  command_line->AppendSwitchWithValue("js-flags", "--max-old-space-size=256");
+  command_line->AppendSwitchWithValue("num-raster-threads", "2");
+  command_line->AppendSwitchWithValue("js-flags", "--max-old-space-size=192");
+  command_line->AppendSwitchWithValue("enable-features", "NetworkServiceInProcess");
   command_line->AppendSwitchWithValue(
       "disable-features",
       "TranslateUI,IsolateOrigins,site-per-process,BackForwardCache,"
-      "InterestFeedContentSuggestions,OptimizationHints,MediaRouter");
+      "InterestFeedContentSuggestions,OptimizationHints,MediaRouter,"
+      "SpareRendererForSitePerProcess,AudioServiceOutOfProcess");
 }
 
 void ConfigureNetworkAndCerts(CefRefPtr<CefCommandLine> command_line) {
@@ -54,19 +59,6 @@ void ConfigureNetworkAndCerts(CefRefPtr<CefCommandLine> command_line) {
       "user-agent",
       "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/131.0.0.0 Safari/537.36 AscensionLogsCEF/" APP_VERSION);
-}
-
-std::string SplashDataUri() {
-  const std::string html =
-      "<!DOCTYPE html><html><head><meta charset=utf-8>"
-      "<meta name=color-scheme content=\"dark\">"
-      "<style>html,body{height:100%;margin:0;background:#11111b;color:#cdd6f4;"
-      "font-family:system-ui,sans-serif;display:flex;align-items:center;"
-      "justify-content:center}</style></head>"
-      "<body>Loading Ascension Logs&hellip;</body></html>";
-  return "data:text/html;base64," +
-         CefURIEncode(CefBase64Encode(html.data(), html.size()), false)
-             .ToString();
 }
 
 class MainBrowserViewDelegate : public CefBrowserViewDelegate {
@@ -199,7 +191,7 @@ void AscensionLogsApp::OnContextInitialized() {
   CefBrowserSettings browser_settings;
 
   CefRefPtr<CefBrowserView> browser_view = CefBrowserView::CreateBrowserView(
-      handler, SplashDataUri(), browser_settings, nullptr, nullptr,
+      handler, kHomeUrl, browser_settings, nullptr, nullptr,
       new MainBrowserViewDelegate());
 
   CefWindow::CreateTopLevelWindow(new WindowDelegate(browser_view));

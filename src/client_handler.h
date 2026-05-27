@@ -54,12 +54,10 @@ class ClientHandler : public CefClient,
   void InjectBridgeScript(CefRefPtr<CefFrame> frame);
   void InjectUploadPicker(CefRefPtr<CefFrame> frame);
   void ShowMainWindow(CefRefPtr<CefBrowser> browser);
-  bool IsSplashUrl(const std::string& url) const;
 
   CefRefPtr<CefBrowser> browser_;
   CefRefPtr<CefMessageRouterBrowserSide> message_router_;
   bool is_closing_ = false;
-  bool pending_home_ = true;
   bool window_shown_ = false;
 
   IMPLEMENT_REFCOUNTING(ClientHandler);

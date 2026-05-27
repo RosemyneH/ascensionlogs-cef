@@ -3,7 +3,6 @@
 #include "bridge/native_bridge.h"
 
 #include "include/base/cef_logging.h"
-#include "include/cef_parser.h"
 #include "include/views/cef_browser_view.h"
 #include "include/views/cef_window.h"
 #include "include/wrapper/cef_helpers.h"
@@ -15,8 +14,6 @@
 namespace {
 
 ClientHandler* g_instance = nullptr;
-
-const char kHomeUrl[] = "https://ascensionlogs.gg/";
 
 std::string ReadResourceFile(const char* name) {
   std::vector<std::string> candidates = {
@@ -114,10 +111,6 @@ bool ClientHandler::OnBeforePopup(
   return true;
 }
 
-bool ClientHandler::IsSplashUrl(const std::string& url) const {
-  return url.rfind("data:text/html", 0) == 0;
-}
-
 void ClientHandler::ShowMainWindow(CefRefPtr<CefBrowser> browser) {
   if (window_shown_) {
     return;
@@ -140,13 +133,6 @@ void ClientHandler::OnLoadEnd(CefRefPtr<CefBrowser> browser,
   }
 
   const std::string url = frame->GetURL();
-  if (pending_home_ && IsSplashUrl(url)) {
-    pending_home_ = false;
-    frame->LoadURL(kHomeUrl);
-    ShowMainWindow(browser);
-    return;
-  }
-
   ShowMainWindow(browser);
 
   if (url.find("ascensionlogs.gg") != std::string::npos ||
