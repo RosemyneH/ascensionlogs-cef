@@ -40,6 +40,10 @@ class ClientHandler : public CefClient,
                  CefRefPtr<CefFrame> frame,
                  int httpStatusCode) override;
 
+  void OnAddressChange(CefRefPtr<CefBrowser> browser,
+                       CefRefPtr<CefFrame> frame,
+                       const CefString& url) override;
+
   bool OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
                                 CefRefPtr<CefFrame> frame,
                                 CefProcessId source_process,
@@ -51,9 +55,11 @@ class ClientHandler : public CefClient,
   }
 
  private:
+  void InjectAscensionScripts(CefRefPtr<CefFrame> frame);
   void InjectBridgeScript(CefRefPtr<CefFrame> frame);
   void InjectUploadPicker(CefRefPtr<CefFrame> frame);
   void ShowMainWindow(CefRefPtr<CefBrowser> browser);
+  static bool IsAscensionSiteUrl(const std::string& url);
 
   CefRefPtr<CefBrowser> browser_;
   CefRefPtr<CefMessageRouterBrowserSide> message_router_;

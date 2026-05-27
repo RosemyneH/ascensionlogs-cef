@@ -31,15 +31,12 @@ std::string ReadResourceFile(const char* name) {
   return {};
 }
 
-bool IsUploadPageUrl(const std::string& url) {
-  const auto pos = url.find("ascensionlogs.gg");
-  if (pos == std::string::npos) {
-    return false;
-  }
-  return url.find("/upload", pos) != std::string::npos;
-}
-
 }  // namespace
+
+bool ClientHandler::IsAscensionSiteUrl(const std::string& url) {
+  return url.find("ascensionlogs.gg") != std::string::npos ||
+         url.find("localhost") != std::string::npos;
+}
 
 ClientHandler::ClientHandler() {
   DCHECK(!g_instance);
@@ -135,13 +132,27 @@ void ClientHandler::OnLoadEnd(CefRefPtr<CefBrowser> browser,
   const std::string url = frame->GetURL();
   ShowMainWindow(browser);
 
-  if (url.find("ascensionlogs.gg") != std::string::npos ||
-      url.find("localhost") != std::string::npos) {
-    InjectBridgeScript(frame);
-    if (IsUploadPageUrl(url)) {
-      InjectUploadPicker(frame);
-    }
+  if (IsAscensionSiteUrl(url)) {
+    InjectAscensionScripts(frame);
   }
+}
+
+void ClientHandler::OnAddressChange(CefRefPtr<CefBrowser> browser,
+                                    CefRefPtr<CefFrame> frame,
+                                    const CefString& url) {
+  CEF_REQUIRE_UI_THREAD();
+  (void)browser;
+  if (!frame->IsMain()) {
+    return;
+  }
+  if (IsAscensionSiteUrl(url.ToString())) {
+    InjectAscensionScripts(frame);
+  }
+}
+
+void ClientHandler::InjectAscensionScripts(CefRefPtr<CefFrame> frame) {
+  InjectBridgeScript(frame);
+  InjectUploadPicker(frame);
 }
 
 bool ClientHandler::OnProcessMessageReceived(

@@ -42,7 +42,7 @@ void SettingsStore::Load() {
   if (!upload.empty()) {
     settings_.upload_url = upload;
   }
-  if (!field.empty()) {
+  if (!field.empty() && field != "file") {
     settings_.upload_field = field;
   }
 }

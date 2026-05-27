@@ -134,9 +134,9 @@ std::string NativeBridgeHandler::HandleRequest(const std::string& request) {
       return "{\"ok\":false,\"error\":\"gameRoot required\"}";
     }
     const auto info = DiscoverAndPersist(path, {});
-    if (!info.found) {
+    if (!info.validated && !info.found) {
       return "{\"ok\":false,\"error\":" + json::Escape(info.message.empty()
-                                                             ? "No combat logs found"
+                                                             ? "No game install found"
                                                              : info.message) +
              "}";
     }
@@ -150,7 +150,7 @@ std::string NativeBridgeHandler::HandleRequest(const std::string& request) {
   if (method == "listLogs") {
     const auto info =
         DiscoverAndPersist(settings.Get().game_root, settings.Get().logs_dir);
-    if (!info.found) {
+    if (!info.found && !info.validated) {
       return "{\"ok\":false,\"error\":\"Logs directory not found\"}";
     }
     const auto groups = LogGrouper::GroupByDay(info.log_files);
@@ -231,10 +231,16 @@ std::string NativeBridgeHandler::HandleRequest(const std::string& request) {
     UploadOptions options;
     options.url = settings.Get().upload_url;
     options.file_field = settings.Get().upload_field;
-    const auto title = ExtractStringField(payload, "title");
-    if (!title.empty()) {
-      options.fields["title"] = title;
-    }
+    auto addField = [&](const char* key) {
+      const auto value = ExtractStringField(payload, key);
+      if (!value.empty()) {
+        options.fields[key] = value;
+      }
+    };
+    addField("title");
+    addField("guild_id");
+    addField("visibility");
+    addField("timezone");
     const auto result = UploadClient().Upload(zip, options);
     if (!result.ok) {
       return "{\"ok\":false,\"error\":" + json::Escape(result.error) +
