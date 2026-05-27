@@ -1,0 +1,87 @@
+#include "app.h"
+
+#include "client_handler.h"
+#include "config/settings_store.h"
+#include "logs/game_path_discovery.h"
+
+#include "include/cef_browser.h"
+#include "include/cef_command_line.h"
+#include "include/views/cef_browser_view.h"
+#include "include/views/cef_window.h"
+#include "include/wrapper/cef_helpers.h"
+
+namespace {
+
+const char kHomeUrl[] = "https://ascensionlogs.gg/";
+
+class WindowDelegate : public CefWindowDelegate {
+ public:
+  explicit WindowDelegate(CefRefPtr<CefBrowserView> browser_view)
+      : browser_view_(browser_view) {}
+
+  void OnWindowCreated(CefRefPtr<CefWindow> window) override {
+    window->AddChildView(browser_view_);
+    window->Show();
+  }
+
+  void OnWindowDestroyed(CefRefPtr<CefWindow> window) override {
+    (void)window;
+    browser_view_ = nullptr;
+  }
+
+  bool CanClose(CefRefPtr<CefWindow> window) override {
+    (void)window;
+    CefRefPtr<CefBrowser> browser = browser_view_->GetBrowser();
+    if (browser) {
+      return browser->GetHost()->TryCloseBrowser();
+    }
+    return true;
+  }
+
+  CefSize GetPreferredSize(CefRefPtr<CefView> view) override {
+    (void)view;
+    return CefSize(1280, 800);
+  }
+
+ private:
+  CefRefPtr<CefBrowserView> browser_view_;
+  IMPLEMENT_REFCOUNTING(WindowDelegate);
+};
+
+}  // namespace
+
+AscensionLogsApp::AscensionLogsApp() = default;
+
+void AscensionLogsApp::OnBeforeCommandLineProcessing(
+    const CefString& process_type,
+    CefRefPtr<CefCommandLine> command_line) {
+  (void)process_type;
+  command_line->AppendSwitchWithValue("user-agent",
+                                      "AscensionLogsCEF/" APP_VERSION);
+}
+
+void AscensionLogsApp::OnContextInitialized() {
+  CEF_REQUIRE_UI_THREAD();
+
+  auto& settings = ascensionlogs::GlobalSettings();
+  settings.Load();
+
+  ascensionlogs::GamePathDiscovery discovery(settings.Get().game_root,
+                                             settings.Get().logs_dir);
+  const auto info = discovery.Discover();
+  if (info.found) {
+    if (settings.Mutable().game_root.empty()) {
+      settings.Mutable().game_root = info.game_root;
+    }
+    if (settings.Mutable().logs_dir.empty()) {
+      settings.Mutable().logs_dir = info.logs_dir;
+    }
+    settings.Save();
+  }
+
+  CefBrowserSettings browser_settings;
+  CefRefPtr<ClientHandler> handler(new ClientHandler());
+  CefRefPtr<CefBrowserView> browser_view = CefBrowserView::CreateBrowserView(
+      handler, kHomeUrl, browser_settings, nullptr, nullptr, nullptr);
+  CefWindow::CreateTopLevelWindow(new WindowDelegate(browser_view));
+}
