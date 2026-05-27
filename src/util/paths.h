@@ -7,6 +7,8 @@ namespace ascensionlogs::paths {
 
 std::filesystem::path ConfigDir();
 std::filesystem::path CacheDir();
+std::filesystem::path CefRootCachePath();
+std::filesystem::path CefBrowserCachePath();
 std::filesystem::path SettingsPath();
 std::filesystem::path PrepareCacheDir();
 

@@ -10,6 +10,29 @@
 #include "include/views/cef_window.h"
 #include "include/wrapper/cef_helpers.h"
 
+#include <filesystem>
+
+namespace {
+
+#if defined(__linux__)
+const char kSslCertDir[] = "/etc/ssl/certs";
+#endif
+
+void ConfigureNetworkAndCerts(CefRefPtr<CefCommandLine> command_line) {
+#if defined(__linux__)
+  if (std::filesystem::is_directory(kSslCertDir)) {
+    command_line->AppendSwitchWithValue("ssl-cert-dir", kSslCertDir);
+  }
+  command_line->AppendSwitch("use-system-default-certificates");
+#endif
+  command_line->AppendSwitchWithValue(
+      "user-agent",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+      "Chrome/131.0.0.0 Safari/537.36 AscensionLogsCEF/" APP_VERSION);
+}
+
+}  // namespace
+
 namespace {
 
 const char kHomeUrl[] = "https://ascensionlogs.gg/";
@@ -56,8 +79,7 @@ void AscensionLogsApp::OnBeforeCommandLineProcessing(
     const CefString& process_type,
     CefRefPtr<CefCommandLine> command_line) {
   (void)process_type;
-  command_line->AppendSwitchWithValue("user-agent",
-                                      "AscensionLogsCEF/" APP_VERSION);
+  ConfigureNetworkAndCerts(command_line);
 }
 
 void AscensionLogsApp::OnWebKitInitialized() {

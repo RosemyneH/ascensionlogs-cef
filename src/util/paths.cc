@@ -49,6 +49,10 @@ fs::path CacheDir() {
 #endif
 }
 
+fs::path CefRootCachePath() { return ConfigDir() / "cef"; }
+
+fs::path CefBrowserCachePath() { return CefRootCachePath() / "cache"; }
+
 fs::path SettingsPath() { return ConfigDir() / "settings.json"; }
 
 fs::path PrepareCacheDir() { return CacheDir() / "prepare"; }

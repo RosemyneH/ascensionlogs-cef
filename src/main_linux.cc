@@ -9,6 +9,9 @@
 #include "include/internal/cef_string.h"
 #include "include/wrapper/cef_helpers.h"
 
+#include <filesystem>
+#include <system_error>
+
 #if defined(CEF_X11)
 namespace {
 
@@ -41,12 +44,14 @@ int main(int argc, char* argv[]) {
   XSetIOErrorHandler(XIOErrorHandlerImpl);
 #endif
 
+  const auto root_cache = ascensionlogs::paths::CefRootCachePath();
+  const auto browser_cache = ascensionlogs::paths::CefBrowserCachePath();
+  std::error_code ec;
+  std::filesystem::create_directories(browser_cache, ec);
+
   CefSettings settings;
-  const auto config_dir = ascensionlogs::paths::ConfigDir();
-  const auto cache_dir = ascensionlogs::paths::CacheDir();
-  CefString(&settings.root_cache_path)
-      .FromString((config_dir / "cef_profile").string());
-  CefString(&settings.cache_path).FromString((cache_dir / "cef").string());
+  CefString(&settings.root_cache_path).FromString(root_cache.string());
+  CefString(&settings.cache_path).FromString(browser_cache.string());
   settings.persist_session_cookies = true;
 
 #if !defined(CEF_USE_SANDBOX)
