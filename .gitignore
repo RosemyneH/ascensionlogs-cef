@@ -1,0 +1,15 @@
+/build/
+/out/
+/third_party/cef/
+/third_party/cef.tar.bz2
+/third_party/cef_binary_*.tar.bz2
+*.user
+*.suo
+.vs/
+.idea/
+*.o
+*.a
+*.so
+*.dylib
+compile_commands.json
+.DS_Store
