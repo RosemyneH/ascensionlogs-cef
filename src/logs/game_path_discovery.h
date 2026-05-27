@@ -43,6 +43,9 @@ class GamePathDiscovery {
                          InstallInfo& info);
   void ScanLegacyLogsDir(const std::filesystem::path& logs_dir, InstallInfo& info);
   bool TryGameRoot(const std::filesystem::path& game_root, InstallInfo& info);
+#if !defined(_WIN32)
+  void CollectSteamProtonCandidates(std::vector<std::filesystem::path>& candidates);
+#endif
   void SearchForGameRoots(const std::filesystem::path& root,
                           int max_depth,
                           InstallInfo& info);

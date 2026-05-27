@@ -140,6 +140,34 @@ bool GamePathDiscovery::TryGameRoot(const fs::path& game_root, InstallInfo& info
   return true;
 }
 
+#if !defined(_WIN32)
+void GamePathDiscovery::CollectSteamProtonCandidates(
+    std::vector<fs::path>& candidates) {
+  const fs::path compat_root =
+      fs::path(paths::HomeDir()) / ".local" / "share" / "Steam" / "steamapps" /
+      "compatdata";
+  std::error_code ec;
+  if (!fs::is_directory(compat_root, ec)) {
+    return;
+  }
+
+  const fs::path rel_ascension_live =
+      fs::path("drive_c") / "Program Files" / "Ascension Launcher" / "resources" /
+      "ascension-live";
+  const fs::path rel_launcher =
+      fs::path("drive_c") / "Program Files" / "Ascension Launcher";
+
+  for (const auto& entry : fs::directory_iterator(compat_root, ec)) {
+    if (ec || !entry.is_directory()) {
+      continue;
+    }
+    const fs::path prefix = entry.path();
+    AddCandidate(candidates, prefix / rel_ascension_live);
+    AddCandidate(candidates, prefix / rel_launcher);
+  }
+}
+#endif
+
 void GamePathDiscovery::SearchForGameRoots(const fs::path& root,
                                            int max_depth,
                                            InstallInfo& info) {
@@ -222,6 +250,7 @@ InstallInfo GamePathDiscovery::Discover() {
                                     "projectascension"));
   AddCandidate(game_candidates, fs::path(paths::HomeDir()) / "Games" / "client");
   AddCandidate(game_candidates, fs::path(paths::HomeDir()) / "Games");
+  CollectSteamProtonCandidates(game_candidates);
 
   const fs::path lutris_games =
       fs::path(paths::HomeDir()) / ".config" / "lutris" / "games";
@@ -281,7 +310,7 @@ InstallInfo GamePathDiscovery::Discover() {
     info.needs_setup = true;
     info.message =
         "Could not find Ascension.exe with Logs/CombatLogs. Set your game folder "
-        "(e.g. ~/Games/client).";
+        "(e.g. ~/Games/client or Steam Proton ascension-live).";
   }
 
   return info;
