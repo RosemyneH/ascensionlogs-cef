@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+env:
+  CEF_VERSION: "148.0.9+g0d9d52a+chromium-148.0.7778.180"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux64
+          - os: windows-latest
+            platform: windows64
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache CEF
+        uses: actions/cache@v4
+        with:
+          path: |
+            third_party/cef
+            third_party/cef_binary_*.tar.bz2
+          key: cef-${{ env.CEF_VERSION }}-${{ matrix.platform }}
+
+      - name: Fetch CEF (Linux)
+        if: runner.os == 'Linux'
+        run: bash scripts/fetch-cef.sh
+
+      - name: Fetch CEF (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/fetch-cef.ps1
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake libcurl4-openssl-dev \
+            libgtk-3-dev libnss3-dev libx11-dev libxrandr-dev \
+            libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev \
+            libxi-dev libxtst-dev libdrm-dev libgbm-dev libpango1.0-dev \
+            libcairo2-dev libasound2-dev
+
+      - name: Configure and build (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j"$(nproc)"
+
+      - name: Configure and build (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release -j
