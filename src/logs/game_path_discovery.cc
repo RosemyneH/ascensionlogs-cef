@@ -127,7 +127,12 @@ bool GamePathDiscovery::TryGameRoot(const fs::path& game_root, InstallInfo& info
   }
 
   if (!info.found) {
-    return false;
+    if (!has_exe) {
+      return false;
+    }
+    info.message =
+        "Game install found. Combat logs appear in Logs/CombatLogs after you play.";
+    return true;
   }
 
   FinalizeInfo(info);
