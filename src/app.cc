@@ -197,7 +197,6 @@ void AscensionLogsApp::OnContextInitialized() {
   CefRefPtr<ClientHandler> handler(new ClientHandler());
 
   CefBrowserSettings browser_settings;
-  browser_settings.plugins = STATE_DISABLED;
 
   CefRefPtr<CefBrowserView> browser_view = CefBrowserView::CreateBrowserView(
       handler, SplashDataUri(), browser_settings, nullptr, nullptr,
