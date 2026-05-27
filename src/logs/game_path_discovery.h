@@ -37,7 +37,8 @@ class GamePathDiscovery {
 
   void AddCandidate(std::vector<std::filesystem::path>& candidates,
                     const std::filesystem::path& path);
-  static bool HasGameExecutable(const std::filesystem::path& game_root);
+  static bool HasAscensionExecutable(const std::filesystem::path& game_root);
+  static bool HasWowExecutable(const std::filesystem::path& game_root);
   bool IsLegacyCombatLogName(const std::filesystem::path& name) const;
   void ScanCombatLogsDir(const std::filesystem::path& combat_logs_dir,
                          InstallInfo& info);

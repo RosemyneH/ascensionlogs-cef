@@ -31,10 +31,14 @@ void GamePathDiscovery::AddCandidate(std::vector<fs::path>& candidates,
   }
 }
 
-bool GamePathDiscovery::HasGameExecutable(const fs::path& game_root) {
+bool GamePathDiscovery::HasAscensionExecutable(const fs::path& game_root) {
   std::error_code ec;
-  return fs::exists(game_root / "Ascension.exe", ec) ||
-         fs::exists(game_root / "Wow.exe", ec);
+  return fs::exists(game_root / "Ascension.exe", ec);
+}
+
+bool GamePathDiscovery::HasWowExecutable(const fs::path& game_root) {
+  std::error_code ec;
+  return fs::exists(game_root / "Wow.exe", ec);
 }
 
 bool GamePathDiscovery::IsLegacyCombatLogName(const fs::path& name) const {
@@ -114,9 +118,11 @@ bool GamePathDiscovery::TryGameRoot(const fs::path& game_root, InstallInfo& info
     return false;
   }
 
-  const bool has_exe = HasGameExecutable(game_root);
+  const bool has_ascension = HasAscensionExecutable(game_root);
+  const bool has_wow = HasWowExecutable(game_root);
+  const bool has_exe = has_ascension || has_wow;
   info.game_root = game_root;
-  info.validated = has_exe;
+  info.validated = has_ascension;
   info.log_files.clear();
   info.combat_logs_dir.clear();
 
@@ -136,11 +142,13 @@ bool GamePathDiscovery::TryGameRoot(const fs::path& game_root, InstallInfo& info
   }
 
   FinalizeInfo(info);
-  if (!has_exe) {
+  if (!has_ascension) {
     info.needs_setup = true;
-    info.message =
-        "Found combat logs but Ascension.exe was not found in this folder. "
-        "Confirm your game install path.";
+    info.message = has_wow
+                        ? "Only Wow.exe found here (not Ascension.exe). "
+                          "Point to your Steam ascension-live folder."
+                        : "Found combat logs but Ascension.exe was not found in this folder. "
+                          "Confirm your game install path.";
   }
   return true;
 }
@@ -148,10 +156,15 @@ bool GamePathDiscovery::TryGameRoot(const fs::path& game_root, InstallInfo& info
 int GamePathDiscovery::InstallScore(const InstallInfo& info) {
   int score = 0;
   if (info.validated) {
-    score += 10000;
+    score += 20000;
+  } else if (!info.game_root.empty()) {
+    std::error_code ec;
+    if (fs::exists(info.game_root / "Wow.exe", ec)) {
+      score += 2000;
+    }
   }
   if (info.found) {
-    score += 1000 + static_cast<int>(info.log_files.size());
+    score += 500 + static_cast<int>(info.log_files.size());
   }
   return score;
 }
@@ -214,7 +227,8 @@ void GamePathDiscovery::SearchForGameRoots(const fs::path& root,
     if (current.depth > max_depth) {
       continue;
     }
-    if (current.depth > 0 && HasGameExecutable(current.path)) {
+    if (current.depth > 0 &&
+        (HasAscensionExecutable(current.path) || HasWowExecutable(current.path))) {
       if (TryGameRoot(current.path, info)) {
         return;
       }
@@ -241,7 +255,9 @@ InstallInfo GamePathDiscovery::Discover() {
   CollectSteamProtonCandidates(game_candidates);
 #endif
 
-  if (!override_game_root_.empty()) {
+  if (!override_game_root_.empty() &&
+      (HasAscensionExecutable(override_game_root_) ||
+       !HasWowExecutable(override_game_root_))) {
     AddCandidate(game_candidates, override_game_root_);
   }
 

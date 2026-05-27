@@ -9,7 +9,7 @@ void PersistDiscovery(const InstallInfo& info) {
     return;
   }
   auto& settings = GlobalSettings();
-  if (!info.game_root.empty() && (info.validated || info.found)) {
+  if (!info.game_root.empty() && info.validated) {
     settings.Mutable().game_root = info.game_root;
   }
   if (!info.logs_dir.empty()) {
