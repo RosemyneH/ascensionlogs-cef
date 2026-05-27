@@ -5,11 +5,11 @@
 namespace ascensionlogs {
 
 void PersistDiscovery(const InstallInfo& info) {
-  if (!info.found) {
+  if (!info.validated && !info.found) {
     return;
   }
   auto& settings = GlobalSettings();
-  if (!info.game_root.empty()) {
+  if (!info.game_root.empty() && (info.validated || info.found)) {
     settings.Mutable().game_root = info.game_root;
   }
   if (!info.logs_dir.empty()) {

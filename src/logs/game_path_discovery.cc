@@ -145,6 +145,22 @@ bool GamePathDiscovery::TryGameRoot(const fs::path& game_root, InstallInfo& info
   return true;
 }
 
+int GamePathDiscovery::InstallScore(const InstallInfo& info) {
+  int score = 0;
+  if (info.validated) {
+    score += 10000;
+  }
+  if (info.found) {
+    score += 1000 + static_cast<int>(info.log_files.size());
+  }
+  return score;
+}
+
+bool GamePathDiscovery::IsBetterInstall(const InstallInfo& candidate,
+                                        const InstallInfo& current) {
+  return InstallScore(candidate) > InstallScore(current);
+}
+
 #if !defined(_WIN32)
 void GamePathDiscovery::CollectSteamProtonCandidates(
     std::vector<fs::path>& candidates) {
@@ -218,35 +234,26 @@ void GamePathDiscovery::SearchForGameRoots(const fs::path& root,
 }
 
 InstallInfo GamePathDiscovery::Discover() {
-  InstallInfo info;
+  InstallInfo best;
   std::vector<fs::path> game_candidates;
+
+#if !defined(_WIN32)
+  CollectSteamProtonCandidates(game_candidates);
+#endif
+
+  if (!override_game_root_.empty()) {
+    AddCandidate(game_candidates, override_game_root_);
+  }
 
   if (!override_logs_dir_.empty()) {
     std::error_code ec;
     if (fs::is_directory(override_logs_dir_, ec)) {
       if (override_logs_dir_.filename() == "CombatLogs") {
-        ScanCombatLogsDir(override_logs_dir_, info);
+        AddCandidate(game_candidates, override_logs_dir_.parent_path().parent_path());
       } else {
-        ScanCombatLogsDir(override_logs_dir_ / "CombatLogs", info);
-        if (!info.found) {
-          ScanLegacyLogsDir(override_logs_dir_, info);
-        }
+        AddCandidate(game_candidates, override_logs_dir_);
       }
-      if (!override_game_root_.empty()) {
-        info.game_root = override_game_root_;
-        info.validated = HasGameExecutable(override_game_root_);
-      }
-      FinalizeInfo(info);
-      if (info.found && !info.validated) {
-        info.needs_setup = true;
-        info.message = "Combat logs found but Ascension.exe is missing at the saved path.";
-      }
-      return info;
     }
-  }
-
-  if (!override_game_root_.empty()) {
-    AddCandidate(game_candidates, override_game_root_);
   }
 
 #if !defined(_WIN32)
@@ -255,7 +262,6 @@ InstallInfo GamePathDiscovery::Discover() {
                                     "projectascension"));
   AddCandidate(game_candidates, fs::path(paths::HomeDir()) / "Games" / "client");
   AddCandidate(game_candidates, fs::path(paths::HomeDir()) / "Games");
-  CollectSteamProtonCandidates(game_candidates);
 
   const fs::path lutris_games =
       fs::path(paths::HomeDir()) / ".config" / "lutris" / "games";
@@ -302,23 +308,39 @@ InstallInfo GamePathDiscovery::Discover() {
 #endif
 
   for (const auto& game : game_candidates) {
-    if (TryGameRoot(game, info)) {
-      return info;
+    InstallInfo trial;
+    if (!TryGameRoot(game, trial)) {
+      continue;
+    }
+    if (IsBetterInstall(trial, best)) {
+      best = std::move(trial);
+    }
+    if (best.validated && best.found) {
+      break;
     }
   }
 
 #if !defined(_WIN32)
-  SearchForGameRoots(fs::path(paths::HomeDir()) / "Games", 5, info);
+  InstallInfo search;
+  SearchForGameRoots(fs::path(paths::HomeDir()) / "Games", 5, search);
+  if (IsBetterInstall(search, best)) {
+    best = std::move(search);
+  }
 #endif
 
-  if (!info.found) {
-    info.needs_setup = true;
-    info.message =
+  if (!best.validated && !best.found) {
+    best.needs_setup = true;
+    best.message =
         "Could not find Ascension.exe with Logs/CombatLogs. Set your game folder "
-        "(e.g. ~/Games/client or Steam Proton ascension-live).";
+        "(e.g. Steam ascension-live or ~/Games/client).";
+  } else if (!best.validated) {
+    best.needs_setup = true;
+    best.message =
+        "Combat logs found here but Ascension.exe is not in this folder. "
+        "Point to your Steam ascension-live directory instead.";
   }
 
-  return info;
+  return best;
 }
 
 }  // namespace ascensionlogs

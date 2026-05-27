@@ -177,6 +177,18 @@
     panel.innerHTML = "";
     panel.appendChild(el("h3", { text: "Desktop log picker" }));
 
+    if (!info.validated && info.gameRoot) {
+      panel.appendChild(
+        el("p", {
+          className: "muted err",
+          text:
+            "Ascension.exe is not in: " +
+            info.gameRoot +
+            ". Use the path below (Steam ascension-live folder).",
+        })
+      );
+    }
+
     if (info.needsSetup || (!info.found && !info.validated)) {
       panel.appendChild(
         el("p", {
@@ -189,7 +201,8 @@
       const input = el("input", {
         className: "path",
         type: "text",
-        placeholder: "Steam ascension-live or ~/Games/client",
+        placeholder:
+          "~/.local/share/Steam/steamapps/compatdata/.../ascension-live",
         value: info.gameRoot || "",
       });
       panel.appendChild(input);
