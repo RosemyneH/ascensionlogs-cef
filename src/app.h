@@ -23,6 +23,10 @@ class AscensionLogsApp : public CefApp,
       const CefString& process_type,
       CefRefPtr<CefCommandLine> command_line) override;
 
+  bool OnAlreadyRunningAppRelaunch(
+      CefRefPtr<CefCommandLine> command_line,
+      const CefString& current_directory) override;
+
   void OnContextInitialized() override;
 
   void OnWebKitInitialized() override;

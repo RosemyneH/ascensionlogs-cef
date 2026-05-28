@@ -3,14 +3,20 @@
 #include "client_handler.h"
 #include "config/settings_store.h"
 #include "logs/discovery_util.h"
+#include "ui/chrome_header.h"
+#include "util/paths.h"
 
 #include "include/cef_browser.h"
+#include "include/cef_task.h"
 #include "include/cef_command_line.h"
+#include "include/views/cef_box_layout.h"
 #include "include/views/cef_browser_view.h"
+#include "include/views/cef_panel.h"
 #include "include/views/cef_window.h"
 #include "include/wrapper/cef_helpers.h"
 
 #include <filesystem>
+#include <thread>
 
 namespace {
 
@@ -19,6 +25,7 @@ const char kSslCertDir[] = "/etc/ssl/certs";
 #endif
 
 constexpr char kHomeUrl[] = "https://ascensionlogs.gg/";
+constexpr char kStartupUrl[] = "about:blank";
 constexpr char kDiskCacheBytes[] = "33554432";   // 32 MiB
 constexpr char kMediaCacheBytes[] = "16777216";  // 16 MiB
 
@@ -85,12 +92,22 @@ class MainBrowserViewDelegate : public CefBrowserViewDelegate {
 
 class WindowDelegate : public CefWindowDelegate {
  public:
-  explicit WindowDelegate(CefRefPtr<CefBrowserView> browser_view)
-      : browser_view_(browser_view) {}
+  WindowDelegate(CefRefPtr<CefBrowserView> browser_view,
+                 CefRefPtr<CefPanel> header_panel)
+      : browser_view_(browser_view), header_panel_(header_panel) {}
 
   void OnWindowCreated(CefRefPtr<CefWindow> window) override {
+    CefBoxLayoutSettings layout_settings;
+    layout_settings.horizontal = false;
+    layout_settings.between_child_spacing = 0;
+    CefRefPtr<CefBoxLayout> layout = window->SetToBoxLayout(layout_settings);
+
+    window->AddChildView(header_panel_);
     window->AddChildView(browser_view_);
+    layout->SetFlexForView(browser_view_, 1);
+
     window->CenterWindow(CefSize(1280, 800));
+    window->Show();
   }
 
   void OnWindowDestroyed(CefRefPtr<CefWindow> window) override {
@@ -118,6 +135,7 @@ class WindowDelegate : public CefWindowDelegate {
 
  private:
   CefRefPtr<CefBrowserView> browser_view_;
+  CefRefPtr<CefPanel> header_panel_;
   IMPLEMENT_REFCOUNTING(WindowDelegate);
 };
 
@@ -133,8 +151,31 @@ void AscensionLogsApp::OnBeforeCommandLineProcessing(
     const CefString& process_type,
     CefRefPtr<CefCommandLine> command_line) {
   (void)process_type;
+  command_line->AppendSwitchWithValue("user-data-dir",
+                                      ascensionlogs::paths::CefUserDataPath().string());
   ConfigureNetworkAndCerts(command_line);
 }
+
+bool AscensionLogsApp::OnAlreadyRunningAppRelaunch(
+    CefRefPtr<CefCommandLine> command_line,
+    const CefString& current_directory) {
+  (void)command_line;
+  (void)current_directory;
+  return true;
+}
+
+class DeferredDiscoveryTask : public CefTask {
+ public:
+  void Execute() override {
+    const auto game_root = ascensionlogs::GlobalSettings().Get().game_root;
+    const auto logs_dir = ascensionlogs::GlobalSettings().Get().logs_dir;
+    std::thread([game_root, logs_dir]() {
+      ascensionlogs::DiscoverAndPersist(game_root, logs_dir);
+    }).detach();
+  }
+
+  IMPLEMENT_REFCOUNTING(DeferredDiscoveryTask);
+};
 
 void AscensionLogsApp::OnWebKitInitialized() {
   CefMessageRouterConfig config;
@@ -180,18 +221,21 @@ void AscensionLogsApp::OnContextInitialized() {
   }
   window_created = true;
 
-  auto& settings = ascensionlogs::GlobalSettings();
-  settings.Load();
+  ascensionlogs::GlobalSettings().Load();
 
-  ascensionlogs::DiscoverAndPersist(settings.Get().game_root, settings.Get().logs_dir);
+  CefRefPtr<ChromeHeader> chrome_header(new ChromeHeader());
+  CefRefPtr<CefPanel> header_panel = chrome_header->CreatePanel();
 
   CefRefPtr<ClientHandler> handler(new ClientHandler());
+  handler->SetChromeHeader(chrome_header);
 
   CefBrowserSettings browser_settings;
 
   CefRefPtr<CefBrowserView> browser_view = CefBrowserView::CreateBrowserView(
-      handler, kHomeUrl, browser_settings, nullptr, nullptr,
+      handler, kStartupUrl, browser_settings, nullptr, nullptr,
       new MainBrowserViewDelegate());
 
-  CefWindow::CreateTopLevelWindow(new WindowDelegate(browser_view));
+  CefPostTask(TID_UI, new DeferredDiscoveryTask());
+
+  CefWindow::CreateTopLevelWindow(new WindowDelegate(browser_view, header_panel));
 }

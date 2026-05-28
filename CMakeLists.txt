@@ -59,6 +59,9 @@ set(ASCENSIONLOGS_SRCS
   src/util/json_util.h
   src/util/paths.cc
   src/util/paths.h
+  src/util/single_instance.h
+  src/ui/chrome_header.cc
+  src/ui/chrome_header.h
   third_party/miniz/miniz.c
   third_party/miniz/miniz_zip.c
   third_party/miniz/miniz_tinfl.c
@@ -66,9 +69,13 @@ set(ASCENSIONLOGS_SRCS
 )
 
 if(OS_LINUX)
-  list(APPEND ASCENSIONLOGS_SRCS src/main_linux.cc)
+  list(APPEND ASCENSIONLOGS_SRCS
+    src/main_linux.cc
+    src/util/single_instance_linux.cc)
 elseif(OS_WINDOWS)
-  list(APPEND ASCENSIONLOGS_SRCS src/main_win.cc)
+  list(APPEND ASCENSIONLOGS_SRCS
+    src/main_win.cc
+    src/util/single_instance_stub.cc)
 else()
   message(FATAL_ERROR "Only Linux and Windows are supported")
 endif()

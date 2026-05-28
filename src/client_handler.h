@@ -3,6 +3,8 @@
 #include "include/cef_client.h"
 #include "include/wrapper/cef_message_router.h"
 
+#include "ui/chrome_header.h"
+
 class ClientHandler : public CefClient,
                       public CefDisplayHandler,
                       public CefLifeSpanHandler,
@@ -49,6 +51,8 @@ class ClientHandler : public CefClient,
                                 CefProcessId source_process,
                                 CefRefPtr<CefProcessMessage> message) override;
 
+  void SetChromeHeader(CefRefPtr<ChromeHeader> header);
+
   CefRefPtr<CefBrowser> GetBrowser() const { return browser_; }
   CefRefPtr<CefMessageRouterBrowserSide> GetMessageRouter() {
     return message_router_;
@@ -59,12 +63,16 @@ class ClientHandler : public CefClient,
   void InjectBridgeScript(CefRefPtr<CefFrame> frame);
   void InjectUploadPicker(CefRefPtr<CefFrame> frame);
   void ShowMainWindow(CefRefPtr<CefBrowser> browser);
+  void NavigateHomeIfNeeded(CefRefPtr<CefBrowser> browser);
   static bool IsAscensionSiteUrl(const std::string& url);
 
   CefRefPtr<CefBrowser> browser_;
   CefRefPtr<CefMessageRouterBrowserSide> message_router_;
+  CefRefPtr<ChromeHeader> chrome_header_;
+
   bool is_closing_ = false;
   bool window_shown_ = false;
+  bool navigated_home_ = false;
 
   IMPLEMENT_REFCOUNTING(ClientHandler);
 };

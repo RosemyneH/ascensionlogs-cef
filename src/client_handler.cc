@@ -2,6 +2,8 @@
 
 #include "bridge/native_bridge.h"
 
+#include "include/cef_app.h"
+
 #include "include/base/cef_logging.h"
 #include "include/views/cef_browser_view.h"
 #include "include/views/cef_window.h"
@@ -53,18 +55,38 @@ ClientHandler* ClientHandler::GetInstance() {
   return g_instance;
 }
 
+void ClientHandler::SetChromeHeader(CefRefPtr<ChromeHeader> header) {
+  chrome_header_ = header;
+}
+
+namespace {
+constexpr char kHomeUrl[] = "https://ascensionlogs.gg/";
+}  // namespace
+
 void ClientHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
   CEF_REQUIRE_UI_THREAD();
   browser_ = browser;
+  if (chrome_header_) {
+    chrome_header_->AttachBrowser(browser);
+  }
+  NavigateHomeIfNeeded(browser);
+  ShowMainWindow(browser);
+}
+
+void ClientHandler::NavigateHomeIfNeeded(CefRefPtr<CefBrowser> browser) {
+  if (navigated_home_) {
+    return;
+  }
+  navigated_home_ = true;
+  browser->GetMainFrame()->LoadURL(kHomeUrl);
 }
 
 bool ClientHandler::DoClose(CefRefPtr<CefBrowser> browser) {
   CEF_REQUIRE_UI_THREAD();
   (void)browser;
-  if (is_closing_) {
-    return false;
+  if (!is_closing_) {
+    is_closing_ = true;
   }
-  is_closing_ = true;
   return false;
 }
 
@@ -73,6 +95,7 @@ void ClientHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   (void)browser;
   is_closing_ = true;
   browser_ = nullptr;
+  CefQuitMessageLoop();
 }
 
 bool ClientHandler::OnBeforePopup(
@@ -109,13 +132,11 @@ bool ClientHandler::OnBeforePopup(
 }
 
 void ClientHandler::ShowMainWindow(CefRefPtr<CefBrowser> browser) {
-  if (window_shown_) {
-    return;
-  }
-  window_shown_ = true;
   if (auto browser_view = CefBrowserView::GetForBrowser(browser)) {
     if (auto window = browser_view->GetWindow()) {
       window->Show();
+      window->Activate();
+      window_shown_ = true;
     }
   }
 }
