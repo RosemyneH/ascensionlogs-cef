@@ -28,13 +28,14 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int) {
   void* sandbox_info_ptr = nullptr;
 #endif
 
-  const auto root_cache = ascensionlogs::paths::CefRootCachePath();
+  const auto user_data = ascensionlogs::paths::CefUserDataPath();
   const auto browser_cache = ascensionlogs::paths::CefBrowserCachePath();
   std::error_code ec;
+  std::filesystem::create_directories(user_data, ec);
   std::filesystem::create_directories(browser_cache, ec);
 
   CefSettings settings;
-  CefString(&settings.root_cache_path).FromString(root_cache.string());
+  CefString(&settings.root_cache_path).FromString(user_data.string());
   CefString(&settings.cache_path).FromString(browser_cache.string());
   settings.persist_session_cookies = true;
 

@@ -49,9 +49,26 @@ fs::path CacheDir() {
 #endif
 }
 
-fs::path CefRootCachePath() { return ConfigDir() / "cef"; }
+fs::path CefUserDataPath() {
+#if defined(_WIN32)
+  wchar_t buf[MAX_PATH];
+  if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_APPDATA, nullptr, 0, buf))) {
+    return fs::path(buf) / "ascensionlogs-cef";
+  }
+  return fs::path(std::getenv("APPDATA") ? std::getenv("APPDATA") : ".") /
+         "ascensionlogs-cef";
+#else
+  const char* xdg = std::getenv("XDG_CONFIG_HOME");
+  if (xdg && *xdg) {
+    return fs::path(xdg) / "ascensionlogs-cef";
+  }
+  return fs::path(HomeDir()) / ".config" / "ascensionlogs-cef";
+#endif
+}
 
-fs::path CefBrowserCachePath() { return CefRootCachePath() / "cache"; }
+fs::path CefRootCachePath() { return CefUserDataPath(); }
+
+fs::path CefBrowserCachePath() { return CefUserDataPath() / "cache"; }
 
 fs::path SettingsPath() { return ConfigDir() / "settings.json"; }
 

@@ -1,5 +1,6 @@
 #include "app.h"
 #include "util/paths.h"
+#include "util/single_instance.h"
 
 #if defined(CEF_X11)
 #include <X11/Xlib.h>
@@ -31,6 +32,11 @@ int XIOErrorHandlerImpl(Display* display) {
 
 NO_STACK_PROTECTOR
 int main(int argc, char* argv[]) {
+  if (!ascensionlogs::SingleInstance::IsCefSubprocess(argc, argv)) {
+    ascensionlogs::SingleInstance::PrepareFreshInstance();
+    ascensionlogs::SingleInstance::InstallSignalHandlers();
+  }
+
   CefMainArgs main_args(argc, argv);
 
   CefRefPtr<AscensionLogsApp> app(new AscensionLogsApp);
@@ -44,13 +50,14 @@ int main(int argc, char* argv[]) {
   XSetIOErrorHandler(XIOErrorHandlerImpl);
 #endif
 
-  const auto root_cache = ascensionlogs::paths::CefRootCachePath();
+  const auto user_data = ascensionlogs::paths::CefUserDataPath();
   const auto browser_cache = ascensionlogs::paths::CefBrowserCachePath();
   std::error_code ec;
+  std::filesystem::create_directories(user_data, ec);
   std::filesystem::create_directories(browser_cache, ec);
 
   CefSettings settings;
-  CefString(&settings.root_cache_path).FromString(root_cache.string());
+  CefString(&settings.root_cache_path).FromString(user_data.string());
   CefString(&settings.cache_path).FromString(browser_cache.string());
   settings.persist_session_cookies = true;
 
@@ -59,10 +66,14 @@ int main(int argc, char* argv[]) {
 #endif
 
   if (!CefInitialize(main_args, settings, app.get(), nullptr)) {
+    ascensionlogs::SingleInstance::Shutdown();
     return CefGetExitCode();
   }
 
+  ascensionlogs::SingleInstance::SetBrowserMainPid(getpid());
+
   CefRunMessageLoop();
   CefShutdown();
+  ascensionlogs::SingleInstance::Shutdown();
   return 0;
 }
